@@ -132,7 +132,7 @@ fun BnbTabBar(
                 val itemPx = with(density) { itemWidth.toPx() }
                 val index = tabs.indexOf(selected)
                 val spec: AnimationSpec<Float> =
-                    if (reduced) snap() else tween(TabDrag.ANIM_MS, SettleEasing)
+                    if (reduced) snap() else tween(TabDrag.ANIM_MS, easing = SettleEasing)
 
                 // Posisi indikator (px). Saat jari menggeser, nilainya dipegang di dragBlob.
                 val blob = remember { Animatable(index * itemPx) }
