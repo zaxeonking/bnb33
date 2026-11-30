@@ -24,7 +24,8 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawStyle
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -139,7 +140,7 @@ fun Modifier.glassPanel(backdrop: GlassBackdrop, shape: Shape): Modifier {
             // Lapisan warna: bening di atas blur, hampir pekat sebagai cadangan.
             val top = if (blur) TintTop else BnbColors.Cream
             val bottom = if (blur) TintBottom else BnbColors.Cream
-            drawOutline(
+            drawOutlinePath(
                 outline,
                 Brush.verticalGradient(
                     listOf(top.copy(alpha = tint.top), bottom.copy(alpha = tint.bottom)),
@@ -163,7 +164,7 @@ fun Modifier.glassPanel(backdrop: GlassBackdrop, shape: Shape): Modifier {
             val rim = 1f * densityValue
             inset(rim) {
                 val inner = shape.createOutline(size, layoutDirection, this)
-                drawOutline(
+                drawOutlinePath(
                     inner,
                     Brush.verticalGradient(
                         0f to SheenWhite.copy(alpha = GlassRules.RIM_TOP_ALPHA),
@@ -175,6 +176,11 @@ fun Modifier.glassPanel(backdrop: GlassBackdrop, shape: Shape): Modifier {
                 )
             }
         }
+}
+
+/** `drawOutline` bawaan Compose tidak bisa dipakai dari luar pustaka, jadi digambar lewat Path. */
+private fun DrawScope.drawOutlinePath(outline: Outline, brush: Brush, style: DrawStyle = Fill) {
+    drawPath(outlinePath(outline), brush, style = style)
 }
 
 private fun outlinePath(outline: Outline): Path = when (outline) {
