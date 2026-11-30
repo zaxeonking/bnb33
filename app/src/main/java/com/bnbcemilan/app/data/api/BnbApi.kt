@@ -1,0 +1,70 @@
+package com.bnbcemilan.app.data.api
+
+import java.util.concurrent.TimeUnit
+import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+
+/**
+ * Klien 5 endpoint Vercel (`/api/*`). Semua fungsi melempar [ApiException] bila gagal;
+ * `userMessage`-nya siap tampil. [baseUrl] = API_BASE_URL (tanpa rahasia).
+ */
+class BnbApi(
+    private val client: OkHttpClient,
+    baseUrl: String,
+    private val json: Json = ApiJson.lenient,
+) {
+    private val base: HttpUrl = baseUrl.trim().trimEnd('/').toHttpUrl()
+    private val caller = HttpCaller(client, json)
+    private val jsonType = "application/json; charset=utf-8".toMediaType()
+
+    /** Unggah bukti QRIS (base64 ≤ ±2 MB) butuh waktu lebih lama. */
+    private val uploadClient: OkHttpClient by lazy {
+        client.newBuilder()
+            .callTimeout(90, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS)
+            .build()
+    }
+
+    private fun url(path: String, query: Map<String, String> = emptyMap()): HttpUrl {
+        val b = base.newBuilder()
+        path.split('/').filter { it.isNotEmpty() }.forEach { b.addPathSegment(it) }
+        query.forEach { (k, v) -> b.addQueryParameter(k, v) }
+        return b.build()
+    }
+
+    private fun get(url: HttpUrl): Request =
+        Request.Builder().url(url).header("Accept", "application/json").get().build()
+
+    private fun post(url: HttpUrl, body: String): Request =
+        Request.Builder().url(url).header("Accept", "application/json")
+            .post(body.toRequestBody(jsonType)).build()
+
+    suspend fun getProducts(): ProductsResponse =
+        caller.send(get(url("api/products"))) { json.decodeFromString(ProductsResponse.serializer(), it) }
+
+    suspend fun postOrder(order: OrderRequest): OrderResult =
+        caller.send(post(url("api/orders"), Parsers.orderRequestJson(order).toString()), uploadClient) {
+            Parsers.orderResult(it, json)
+        }
+
+    suspend fun getReviewsByProduct(productId: String): List<ProductReview> =
+        caller.send(get(url("api/reviews", mapOf("product_id" to productId)))) { Parsers.productReviews(it, json) }
+
+    suspend fun getReviewsByOrder(orderId: String): List<OrderReview> =
+        caller.send(get(url("api/reviews", mapOf("order_id" to orderId)))) { Parsers.orderReviews(it, json) }
+
+    /** Kirim ulang untuk (pesanan, produk) yang sama = ubah ulasan. */
+    suspend fun postReview(orderId: String, productId: String, rating: Int, comment: String?) {
+        val body = Parsers.reviewRequestJson(orderId, productId, rating, comment).toString()
+        caller.send(post(url("api/reviews"), body)) { }
+    }
+
+    suspend fun realtimeConfig(): RealtimeConfig =
+        caller.send(get(url("api/realtime-config"))) { Parsers.realtimeConfig(it, json) }
+}

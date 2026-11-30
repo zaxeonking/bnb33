@@ -9,7 +9,7 @@ Prinsip utama: **karena gue tidak bisa compile dan lu hanya jalan lewat GitHub, 
 | D2 | Kotlin + Jetpack Compose + Material 3 (tema kustom) | Native penuh, mendukung API 21+ jadi aman untuk minSdk 23 |
 | D3 | Single Activity + Navigation Compose, 1 modul `app` | Sederhana; pecah modul tidak perlu untuk skala ini |
 | D4 | Arsitektur: UI → ViewModel (StateFlow) → Repository → API/Store; logika murni di `domain` | Logika murni bisa dites JUnit di CI tanpa emulator |
-| D5 | Jaringan: OkHttp 4.12 + Retrofit + kotlinx.serialization | OkHttp 4.x stabil di API 21+. Parser **longgar** (`ignoreUnknownKeys`, `coerceInputValues`) karena JSON variasi dari DB bebas bentuk |
+| D5 | Jaringan: OkHttp 4.12 + kotlinx.serialization (**tanpa Retrofit**, diputuskan di Fase 3: lebih sedikit dependency & penanganan error sepenuhnya di `HttpCaller`) | OkHttp 4.x stabil di API 21+. Parser **longgar** (`ignoreUnknownKeys`, `coerceInputValues`) karena JSON variasi dari DB bebas bentuk |
 | D6 | DI manual (`AppContainer`), **tanpa Hilt/KSP** | Menghilangkan kelas error build yang paling sering |
 | D7 | Penyimpanan lokal: **DataStore + JSON** (keranjang, pesanan, notifikasi, flag intro) — **tanpa Room** | Data kecil (≤20 pesanan, ≤50 notifikasi), setara localStorage web, tanpa KSP |
 | D8 | Gambar: webp/png di `res/drawable-nodpi`, `painterResource`. **Tanpa Coil** | Hanya aset statis (logo, 4 gambar cara pesan, QRIS) |

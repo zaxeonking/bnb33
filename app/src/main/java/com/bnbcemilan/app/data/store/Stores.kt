@@ -1,0 +1,80 @@
+package com.bnbcemilan.app.data.store
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import com.bnbcemilan.app.domain.CartRules
+import com.bnbcemilan.app.domain.Catalog
+import com.bnbcemilan.app.domain.model.CartEntry
+import java.io.IOException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
+
+/** Keranjang lokal. Nama & harga tidak disimpan: dibaca dari katalog terbaru. */
+class CartStore(dataStore: DataStore<Preferences>, json: Json) {
+    private val store = JsonListStore(dataStore, "bnbcemilan_cart_v1", StoredCartEntry.serializer(), json)
+
+    val entries: Flow<List<CartEntry>> = store.flow.map { list -> list.map { it.toDomain() } }
+
+    suspend fun update(transform: (List<CartEntry>) -> List<CartEntry>) {
+        store.update { stored -> transform(stored.map { it.toDomain() }).map { it.toStored() } }
+    }
+
+    /** true bila berhasil ditambahkan (variasi wajib valid, produk tidak habis, batas baris/qty). */
+    suspend fun add(catalog: Catalog, productId: String, optionId: String?): Boolean {
+        var ok = false
+        update { cur ->
+            val next = CartRules.add(catalog, cur, productId, optionId)
+            if (next != null) ok = true
+            next ?: cur
+        }
+        return ok
+    }
+
+    suspend fun inc(key: String) = update { CartRules.inc(it, key) }
+    suspend fun dec(key: String) = update { CartRules.dec(it, key) }
+    suspend fun remove(key: String) = update { CartRules.remove(it, key) }
+    suspend fun clear() = update { emptyList() }
+
+    /** Buang item yang produknya hilang/habis atau variasinya tak valid (dipanggil setelah katalog dimuat). */
+    suspend fun sanitize(catalog: Catalog) = update { CartRules.sanitize(catalog, it) }
+}
+
+/** Riwayat pesanan lokal (maks 20). */
+class OrderStore(dataStore: DataStore<Preferences>, json: Json) {
+    private val store = JsonListStore(dataStore, "bnbcemilan_orders_v1", StoredOrder.serializer(), json)
+
+    val orders: Flow<List<StoredOrder>> = store.flow
+
+    suspend fun add(order: StoredOrder) = store.update { OrderRules.add(it, order) }
+    suspend fun update(transform: (List<StoredOrder>) -> List<StoredOrder>) = store.update(transform)
+}
+
+/** Notifikasi dalam app (maks 50, anti-duplikat per pesanan+tahap). */
+class NotifStore(dataStore: DataStore<Preferences>, json: Json) {
+    private val store = JsonListStore(dataStore, "bnbcemilan_notifs_v1", StoredNotif.serializer(), json)
+
+    val notifs: Flow<List<StoredNotif>> = store.flow
+    val unreadCount: Flow<Int> = store.flow.map { NotifRules.unreadCount(it) }
+
+    suspend fun push(notif: StoredNotif) = store.update { NotifRules.push(it, notif) }
+    suspend fun markRead(id: String) = store.update { NotifRules.markRead(it, id) }
+    suspend fun markAllRead() = store.update { NotifRules.markAllRead(it) }
+}
+
+/** Preferensi kecil. Flag intro "sudah tampil" sengaja TIDAK disimpan (per proses, seperti web). */
+class PrefStore(private val dataStore: DataStore<Preferences>) {
+    private val askedKey = booleanPreferencesKey("notif_permission_asked")
+
+    val notifPermissionAsked: Flow<Boolean> = dataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .map { it[askedKey] ?: false }
+
+    suspend fun setNotifPermissionAsked() {
+        dataStore.edit { it[askedKey] = true }
+    }
+}

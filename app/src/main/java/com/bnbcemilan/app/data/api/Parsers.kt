@@ -1,0 +1,118 @@
+package com.bnbcemilan.app.data.api
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/** Parser murni untuk respons kecil + pembuat body permintaan. Semua bisa dites tanpa jaringan. */
+object Parsers {
+
+    private fun root(text: String, json: Json): JsonObject =
+        json.parseToJsonElement(text) as? JsonObject ?: throw IllegalStateException("Bukan objek JSON")
+
+    private fun JsonElement?.objects(): List<JsonObject> =
+        (this as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList()
+
+    fun orderResult(text: String, json: Json = ApiJson.lenient): OrderResult {
+        val o = root(text, json)["order"] as? JsonObject ?: throw IllegalStateException("Respons tanpa order")
+        val id = o["id"].asStringOrNull()?.takeIf { it.isNotBlank() } ?: throw IllegalStateException("Order tanpa id")
+        return OrderResult(
+            id = id,
+            total = o["total"].asLongOrNull() ?: 0L,
+            paymentMethod = o["payment_method"].asStringOrNull(),
+            paymentStatus = o["payment_status"].asStringOrNull(),
+            cashReceived = o["cash_received"].asLongOrNull(),
+            changeAmount = o["change_amount"].asLongOrNull(),
+        )
+    }
+
+    fun productReviews(text: String, json: Json = ApiJson.lenient): List<ProductReview> =
+        root(text, json)["reviews"].objects().mapNotNull { r ->
+            val rating = r["rating"].asIntOrNull() ?: return@mapNotNull null
+            ProductReview(rating, r["comment"].asStringOrNull()?.takeIf { it.isNotBlank() }, r["created_at"].asStringOrNull())
+        }
+
+    fun orderReviews(text: String, json: Json = ApiJson.lenient): List<OrderReview> =
+        root(text, json)["reviews"].objects().mapNotNull { r ->
+            val pid = r["product_id"].asStringOrNull()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val rating = r["rating"].asIntOrNull() ?: return@mapNotNull null
+            OrderReview(pid, rating, r["comment"].asStringOrNull()?.takeIf { it.isNotBlank() })
+        }
+
+    /** Menolak kunci rahasia (`sb_secret_`) seperti web. */
+    fun realtimeConfig(text: String, json: Json = ApiJson.lenient): RealtimeConfig {
+        val o = root(text, json)
+        val url = o["url"].asStringOrNull()?.trim().orEmpty()
+        val key = o["anonKey"].asStringOrNull()?.trim().orEmpty()
+        if (url.isEmpty() || key.isEmpty()) throw IllegalStateException("Konfigurasi realtime kosong")
+        if (key.startsWith("sb_secret_")) {
+            throw ApiException("Konfigurasi realtime tidak valid.", 0, null, ApiException.Kind.SERVER)
+        }
+        return RealtimeConfig(url, key)
+    }
+
+    fun statusRows(text: String, json: Json = ApiJson.lenient): List<OrderStatusRow> =
+        json.parseToJsonElement(text).objects().mapNotNull { r ->
+            val id = r["id"].asStringOrNull()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            OrderStatusRow(id, r["status"].asStringOrNull(), r["pickup_method"].asStringOrNull())
+        }
+
+    /** Body POST /api/orders. Bidang tak berlaku DIHILANGKAN (bukan null) sesuai kontrak. */
+    fun orderRequestJson(o: OrderRequest): JsonObject = buildJsonObject {
+        put("customer_name", o.customerName)
+        put("class_code", o.classCode)
+        put("pickup_method", o.pickupMethod)
+        put("note", o.note)
+        put("items", buildJsonArray {
+            o.items.forEach { item ->
+                add(buildJsonObject {
+                    put("product_id", item.productId)
+                    put("name", item.name)
+                    put("variant", item.variant)
+                    put("option_id", item.optionId)
+                    put("quantity", item.quantity)
+                    put("unit_price", item.unitPrice)
+                    put("subtotal", item.subtotal)
+                })
+            }
+        })
+        put("subtotal", o.subtotal)
+        put("total", o.total)
+        put("payment", buildJsonObject {
+            when (val p = o.payment) {
+                is PaymentRequest.Qris -> {
+                    put("method", "QRIS")
+                    put("proof", buildJsonObject { put("data", p.proofBase64) })
+                }
+                PaymentRequest.CashExact -> {
+                    put("method", "Cash")
+                    put("cash_mode", "exact")
+                }
+                is PaymentRequest.CashChange -> {
+                    put("method", "Cash")
+                    put("cash_mode", "change")
+                    put("cash_received", p.received)
+                }
+            }
+        })
+    }
+
+    fun reviewRequestJson(orderId: String, productId: String, rating: Int, comment: String?): JsonObject =
+        buildJsonObject {
+            put("order_id", orderId)
+            put("product_id", productId)
+            put("rating", rating)
+            put("comment", comment?.trim()?.takeIf { it.isNotEmpty() })
+        }
+
+    fun ordersStatusRequestJson(ids: List<String>): JsonObject = buildJsonObject {
+        put("p_ids", buildJsonArray { ids.forEach { add(JsonPrimitive(it)) } })
+    }
+
+}

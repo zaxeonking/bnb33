@@ -1,0 +1,46 @@
+package com.bnbcemilan.app
+
+import android.content.Context
+import com.bnbcemilan.app.data.api.ApiJson
+import com.bnbcemilan.app.data.api.BnbApi
+import com.bnbcemilan.app.data.api.RealtimeConfigCache
+import com.bnbcemilan.app.data.api.SupabaseRest
+import com.bnbcemilan.app.data.api.TlsCompat
+import com.bnbcemilan.app.data.repo.CatalogRepo
+import com.bnbcemilan.app.data.store.CartStore
+import com.bnbcemilan.app.data.store.NotifStore
+import com.bnbcemilan.app.data.store.OrderStore
+import com.bnbcemilan.app.data.store.PrefStore
+import com.bnbcemilan.app.data.store.bnbDataStore
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import okhttp3.OkHttpClient
+
+/** DI manual (tanpa Hilt/KSP): merakit klien jaringan, penyimpanan lokal, dan repositori. */
+class AppContainer(context: Context) {
+    private val appContext = context.applicationContext
+
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    val httpClient: OkHttpClient = TlsCompat.apply(
+        OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .callTimeout(40, TimeUnit.SECONDS)
+    ).build()
+
+    val api = BnbApi(httpClient, BuildConfig.API_BASE_URL)
+    val realtimeConfig = RealtimeConfigCache(api)
+    val supabase = SupabaseRest(httpClient, { realtimeConfig.get() })
+
+    private val dataStore = bnbDataStore(appContext)
+    val cartStore = CartStore(dataStore, ApiJson.store)
+    val orderStore = OrderStore(dataStore, ApiJson.store)
+    val notifStore = NotifStore(dataStore, ApiJson.store)
+    val prefStore = PrefStore(dataStore)
+
+    val catalogRepo = CatalogRepo(api, cartStore)
+}
