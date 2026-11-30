@@ -150,14 +150,11 @@ fun AppRoot(container: AppContainer) {
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
     ) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            // Menu punya bilah judul sendiri (panah kembali, "Menu", cari).
-            if (tab != AppTab.MENU) {
-                AppHeader(
-                    greeting = greeting,
-                    unreadCount = unread,
-                    onBellClick = { showNotif = true },
-                )
-            }
+            AppHeader(
+                greeting = greeting,
+                unreadCount = unread,
+                onBellClick = { showNotif = true },
+            )
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 // Tiap tab menyimpan state-nya sendiri (scroll, panel terbuka) saat berpindah.
                 stateHolder.SaveableStateProvider(tab.name) {
@@ -181,7 +178,6 @@ fun AppRoot(container: AppContainer) {
                             },
                             loadReviews = { id -> container.api.getReviewsByProduct(id) },
                             showToast = { toast.show(it) },
-                            onBack = { tab = AppTab.HOME },
                             bottomSpace = bottomSpace,
                         )
                         AppTab.CART -> CartScreen(

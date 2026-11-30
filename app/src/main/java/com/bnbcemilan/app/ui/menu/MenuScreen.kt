@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -65,8 +64,8 @@ import androidx.compose.ui.unit.sp
 import com.bnbcemilan.app.data.api.ProductReview
 import com.bnbcemilan.app.data.repo.CatalogState
 import com.bnbcemilan.app.data.repo.CatalogStatus
-import com.bnbcemilan.app.domain.MenuChip
 import com.bnbcemilan.app.domain.EmptyIcon
+import com.bnbcemilan.app.domain.MenuChip
 import com.bnbcemilan.app.domain.MenuRules
 import com.bnbcemilan.app.domain.MenuSection
 import com.bnbcemilan.app.domain.MenuView
@@ -77,19 +76,19 @@ import com.bnbcemilan.app.ui.theme.BnbColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Kolom daftar sesuai lebar: 1 (ponsel), 2 (≥700dp), 3 (≥1100dp). Tiap kartu berbentuk satu baris. */
+/** Kolom grid sesuai lebar: 2 (ponsel), 3 (≥700dp), 4 (≥1100dp) — sama dengan breakpoint web. */
 internal fun gridColumns(width: Dp): Int = when {
-    width >= 1100.dp -> 3
-    width >= 700.dp -> 2
-    else -> 1
+    width >= 1100.dp -> 4
+    width >= 700.dp -> 3
+    else -> 2
 }
 
-/** Chip "Semua" selalu ada; kategori tak sah → Semua. */
+/** Tab Menu tidak punya "Semua Menu": kategori tak sah → Best Seller (bila siap) atau kategori pertama. */
 internal fun menuCategory(current: String, categories: List<com.bnbcemilan.app.domain.model.Category>, bestSellerReady: Boolean): String = when {
-    current == MenuRules.ALL_CAT -> MenuRules.ALL_CAT
     current == MenuRules.BS_CAT && bestSellerReady -> current
     categories.any { it.id == current } -> current
-    else -> MenuRules.ALL_CAT
+    bestSellerReady -> MenuRules.BS_CAT
+    else -> categories.firstOrNull()?.id ?: MenuRules.ALL_CAT
 }
 
 /**
@@ -103,7 +102,6 @@ fun MenuScreen(
     addToCart: suspend (productId: String, optionId: String?) -> Boolean,
     loadReviews: suspend (String) -> List<ProductReview>,
     showToast: (String) -> Unit,
-    onBack: () -> Unit,
     bottomSpace: Dp,
     modifier: Modifier = Modifier,
 ) {
@@ -125,10 +123,8 @@ fun MenuScreen(
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val chips = remember(state.categories, state.bestSellerReady) {
-        val all = MenuRules.chips(state.categories, state.bestSellerReady)
-        all.filter { it.id == MenuRules.ALL_CAT } + all.filter { it.id != MenuRules.ALL_CAT }
+        MenuRules.chips(state.categories, state.bestSellerReady).filter { it.id != MenuRules.ALL_CAT }
     }
-    var searchOpen by rememberSaveable { mutableStateOf(false) }
     val view = remember(state.products, state.categories, safeCategory, debounced, state.bestSellerFill) {
         MenuRules.view(state.products, state.categories, safeCategory, debounced, state.bestSellerFill)
     }
@@ -161,21 +157,12 @@ fun MenuScreen(
 
     Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 1200.dp).fillMaxWidth()) {
-            MenuTopBar(
-                searchOpen = searchOpen || query.isNotEmpty(),
-                onBack = onBack,
-                onToggleSearch = {
-                    if (searchOpen || query.isNotEmpty()) { query = ""; searchOpen = false; focus.clearFocus() } else searchOpen = true
-                },
+            SearchField(
+                value = query,
+                onChange = { query = it },
+                onSearch = { focus.clearFocus() },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             )
-            if (searchOpen || query.isNotEmpty()) {
-                SearchField(
-                    value = query,
-                    onChange = { query = it },
-                    onSearch = { focus.clearFocus() },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                )
-            }
             LazyRow(
                 state = chipState,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 10.dp),
@@ -262,11 +249,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sectionItems(
                 BnbIcons.forCategory(section.id, section.title, section.isBestSeller),
                 contentDescription = null,
                 tint = if (section.isBestSeller) BnbColors.Orange else BnbColors.OliveDeep,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(26.dp),
             )
             Text(
                 section.title,
-                fontSize = 20.sp, fontWeight = FontWeight.ExtraBold,
+                fontSize = 22.sp, fontWeight = FontWeight.Bold,
                 color = BnbColors.Dark,
             )
         }
@@ -282,7 +269,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sectionItems(
         val rows = section.products.chunked(columns)
         rows.forEachIndexed { ri, row ->
             item(key = "r:${section.id}:$ri:${row.joinToString(",") { it.id }}") {
-                ProductRow(row, columns, section, onOpen, onAdd, wrap.padding(bottom = 12.dp))
+                ProductRow(row, columns, onOpen, onAdd, wrap.padding(bottom = 12.dp))
             }
         }
     }
@@ -294,19 +281,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sectionItems(
 private fun ProductRow(
     row: List<Product>,
     columns: Int,
-    section: MenuSection,
     onOpen: (String) -> Unit,
     onAdd: (String) -> Unit,
     modifier: Modifier,
 ) {
     Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         row.forEach { p ->
-            MenuRowCard(
+            ProductCard(
                 product = p,
-                placeholderIcon = BnbIcons.forCategory(p.category, p.category, false),
                 onOpen = { onOpen(p.id) },
                 onAdd = { onAdd(p.id) },
-                modifier = Modifier.weight(1f).fillMaxHeight(),
+                modifier = Modifier.weight(1f).heightIn(min = 172.dp).fillMaxHeight(),
+                compact = true,
             )
         }
         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -320,13 +306,13 @@ private fun SearchField(value: String, onChange: (String) -> Unit, onSearch: () 
         modifier
             .fillMaxWidth()
             .height(50.dp)
-            .background(BnbColors.White.copy(alpha = 0.92f), shape)
-            .border(1.dp, BnbColors.Line, shape)
-            .padding(start = 18.dp, end = 6.dp),
+            .background(BnbColors.White, shape)
+            .border(1.5.dp, BnbColors.Line, shape)
+            .padding(start = 16.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(BnbIcons.Search, contentDescription = null, tint = BnbColors.Dark, modifier = Modifier.size(20.dp))
+        Icon(BnbIcons.Search, contentDescription = null, tint = BnbColors.Muted, modifier = Modifier.size(20.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty()) Text("Cari makanan favoritmu...", fontSize = 15.sp, color = BnbColors.Muted, maxLines = 1)
             BasicTextField(
@@ -418,47 +404,5 @@ private fun BestSellerEmpty(modifier: Modifier = Modifier) {
             MenuRules.BS_EMPTY_TEXT, fontSize = 12.5.sp, lineHeight = 18.sp, color = BnbColors.Muted,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp),
         )
-    }
-}
-
-/** Bilah judul layar Menu: panah kembali, judul di tengah, tombol cari (atau tutup) di kanan. */
-@Composable
-private fun MenuTopBar(searchOpen: Boolean, onBack: () -> Unit, onToggleSearch: () -> Unit) {
-    Box(
-        Modifier
-            .statusBarsPadding()
-            .fillMaxWidth()
-            .height(56.dp)
-            .padding(horizontal = 8.dp),
-    ) {
-        Box(
-            Modifier
-                .align(Alignment.CenterStart)
-                .size(44.dp)
-                .clip(CircleShape)
-                .clickable(role = Role.Button, onClick = onBack)
-                .semantics { contentDescription = "Kembali ke Beranda" },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(BnbIcons.Back, contentDescription = null, tint = BnbColors.OliveDeep, modifier = Modifier.size(22.dp))
-        }
-        Text(
-            "Menu",
-            modifier = Modifier.align(Alignment.Center).semantics { heading() },
-            fontSize = 20.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = BnbColors.OliveDeep,
-        )
-        Box(
-            Modifier
-                .align(Alignment.CenterEnd)
-                .size(44.dp)
-                .clip(CircleShape)
-                .clickable(role = Role.Button, onClick = onToggleSearch)
-                .semantics { contentDescription = if (searchOpen) "Tutup pencarian" else "Cari menu" },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(if (searchOpen) BnbIcons.Close else BnbIcons.Search, contentDescription = null, tint = BnbColors.OliveDeep, modifier = Modifier.size(22.dp))
-        }
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -37,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -128,67 +131,92 @@ fun ProductSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = BnbColors.Cream,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                Text(
-                    product.name,
-                    fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, lineHeight = 28.sp, color = BnbColors.Dark,
-                )
-                if (MenuRules.hasRating(product)) {
-                    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(BnbIcons.Star, contentDescription = null, tint = BnbColors.Orange, modifier = Modifier.size(16.dp))
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Kartu utama: nama, rating, harga, deskripsi, tombol tutup.
+                SheetCard {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                product.name,
+                                fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, lineHeight = 28.sp, color = BnbColors.Dark,
+                            )
+                            if (MenuRules.hasRating(product)) {
+                                Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(BnbIcons.StarFilled, contentDescription = null, tint = BnbColors.Orange, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        MenuRules.ratingText(product.ratingAvg ?: 0.0),
+                                        fontWeight = FontWeight.Bold, fontSize = 14.sp, color = BnbColors.Dark,
+                                        modifier = Modifier.padding(start = 4.dp),
+                                    )
+                                    Text(" (${product.ratingCount} ulasan)", fontSize = 13.sp, color = BnbColors.Muted)
+                                }
+                            }
+                        }
+                        Box(
+                            Modifier
+                                .padding(start = 10.dp)
+                                .size(40.dp)
+                                .background(BnbColors.Cream, CircleShape)
+                                .border(1.5.dp, CardBorder, CircleShape)
+                                .clip(CircleShape)
+                                .clickable(role = Role.Button, onClick = onDismiss)
+                                .semantics { contentDescription = "Tutup" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(BnbIcons.Close, contentDescription = null, tint = BnbColors.Dark, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    Text(
+                        Money.formatRp(if (option != null) unit else product.price),
+                        fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, color = BnbColors.OliveDeep,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                    if (product.desc.isNotEmpty()) {
                         Text(
-                            MenuRules.ratingText(product.ratingAvg ?: 0.0),
-                            fontWeight = FontWeight.Bold, fontSize = 14.sp, color = BnbColors.Dark,
-                            modifier = Modifier.padding(start = 4.dp),
-                        )
-                        Text(
-                            " (${product.ratingCount} ulasan)",
-                            fontSize = 13.sp, color = BnbColors.Muted,
+                            product.desc,
+                            fontSize = 14.sp, lineHeight = 20.sp, color = BnbColors.Muted,
+                            modifier = Modifier.padding(top = 6.dp),
                         )
                     }
                 }
-                Text(
-                    Money.formatRp(if (option != null) unit else product.price),
-                    fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, color = BnbColors.OliveDeep,
-                    modifier = Modifier.padding(top = 10.dp),
-                )
-                if (product.desc.isNotEmpty()) {
-                    Text(
-                        product.desc,
-                        fontSize = 14.sp, lineHeight = 20.sp, color = BnbColors.Muted,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
 
+                // Satu kartu per grup variasi.
                 groups.forEachIndexed { gi, g ->
-                    Text(
-                        if (multi) g.title else VariantPick.title(product) + ":",
-                        fontSize = 15.sp, fontWeight = FontWeight.Bold, color = BnbColors.Dark,
-                        modifier = Modifier.padding(top = 18.dp, bottom = 8.dp),
-                    )
-                    FlowRow(
-                        Modifier.fillMaxWidth().selectableGroup(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        g.options.forEach { o ->
-                            VariantChip(
-                                option = o,
-                                selected = selected.getOrNull(gi) == o.id,
-                                onSelect = { if (gi < selected.size) selected[gi] = o.id },
-                            )
+                    SheetCard {
+                        Text(
+                            if (multi) g.title else VariantPick.title(product) + ":",
+                            fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark,
+                            modifier = Modifier.padding(bottom = 10.dp),
+                        )
+                        FlowRow(
+                            Modifier.fillMaxWidth().selectableGroup(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            g.options.forEach { o ->
+                                VariantChip(
+                                    option = o,
+                                    selected = selected.getOrNull(gi) == o.id,
+                                    onSelect = { if (gi < selected.size) selected[gi] = o.id },
+                                )
+                            }
                         }
                     }
                 }
 
                 if (!product.isSold) {
-                    QtyStepper(
-                        qty = qty,
-                        onChange = { qty = it.coerceIn(1, StoreConfig.MAX_QTY) },
-                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 20.dp),
-                    )
+                    SheetCard(horizontalAlignment = Alignment.CenterHorizontally) {
+                        QtyStepper(
+                            qty = qty,
+                            onChange = { qty = it.coerceIn(1, StoreConfig.MAX_QTY) },
+                        )
+                    }
                 }
 
                 ReviewsSection(state)
@@ -199,13 +227,22 @@ fun ProductSheet(
                 !valid -> if (multi) "Pilih semua variasi dulu" else "Pilih salah satu dulu"
                 else -> "Tambah ke Keranjang · " + Money.formatRp(total)
             }
+            val buttonShape = RoundedCornerShape(22.dp)
             Row(
                 Modifier
                     .padding(top = 14.dp)
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 54.dp)
-                    .background(if (valid) BnbColors.OliveDeep else BnbColors.OliveDeep.copy(alpha = 0.4f), RoundedCornerShape(999.dp))
-                    .clip(RoundedCornerShape(999.dp))
+                    .defaultMinSize(minHeight = 58.dp)
+                    .then(
+                        if (valid) Modifier.shadow(6.dp, buttonShape, clip = false, ambientColor = Color(0x40435524), spotColor = Color(0x40435524))
+                        else Modifier
+                    )
+                    .background(
+                        if (valid) Brush.verticalGradient(listOf(BnbColors.Olive, BnbColors.OliveDeep))
+                        else Brush.verticalGradient(listOf(BnbColors.OliveDeep.copy(alpha = 0.4f), BnbColors.OliveDeep.copy(alpha = 0.4f))),
+                        buttonShape,
+                    )
+                    .clip(buttonShape)
                     .clickable(enabled = valid, role = Role.Button) { onConfirm(choice, qty) }
                     .padding(horizontal = 22.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -221,6 +258,29 @@ fun ProductSheet(
     }
 }
 
+/** Warna garis kartu/kontrol di sheet: zaitun tipis supaya kartu terlihat jelas di atas latar krem. */
+private val CardBorder = BnbColors.Olive.copy(alpha = 0.32f)
+
+/** Kartu putih bergaris dengan bayangan lembut, pembungkus tiap bagian sheet. */
+@Composable
+private fun SheetCard(
+    modifier: Modifier = Modifier,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .shadow(2.dp, shape, clip = false, ambientColor = Color(0x1A2D2D2D), spotColor = Color(0x1A2D2D2D))
+            .background(BnbColors.White, shape)
+            .border(1.5.dp, CardBorder, shape)
+            .padding(16.dp),
+        horizontalAlignment = horizontalAlignment,
+        content = content,
+    )
+}
+
 @Composable
 private fun VariantChip(option: VariantOption, selected: Boolean, onSelect: () -> Unit) {
     val shape = RoundedCornerShape(999.dp)
@@ -229,16 +289,20 @@ private fun VariantChip(option: VariantOption, selected: Boolean, onSelect: () -
         append(option.label)
         option.price?.let { append(" · ").append(Money.formatRp(it)) }
     }
-    Box(
+    Row(
         Modifier
-            .defaultMinSize(minHeight = 40.dp)
-            .background(if (selected) BnbColors.OliveDeep else BnbColors.White, shape)
-            .border(1.5.dp, if (selected) BnbColors.OliveDeep else BnbColors.Line, shape)
+            .defaultMinSize(minHeight = 44.dp)
+            .background(if (selected) BnbColors.OliveDeep else BnbColors.Cream, shape)
+            .border(if (selected) 2.dp else 1.5.dp, if (selected) BnbColors.OliveDeep else CardBorder, shape)
             .clip(shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        if (selected) {
+            Icon(BnbIcons.Check, contentDescription = null, tint = BnbColors.White, modifier = Modifier.size(16.dp))
+        }
         Text(
             text,
             fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
@@ -249,11 +313,11 @@ private fun VariantChip(option: VariantOption, selected: Boolean, onSelect: () -
 
 @Composable
 private fun QtyStepper(qty: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
         StepButton("−", "Kurangi jumlah", enabled = qty > 1) { onChange(qty - 1) }
         Text(
             qty.toString(),
-            fontSize = 20.sp, fontWeight = FontWeight.Bold, color = BnbColors.Dark,
+            fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark,
             textAlign = TextAlign.Center, modifier = Modifier.width(44.dp).semantics { contentDescription = "Jumlah $qty" },
         )
         StepButton("+", "Tambah jumlah", enabled = qty < StoreConfig.MAX_QTY) { onChange(qty + 1) }
@@ -264,16 +328,16 @@ private fun QtyStepper(qty: Int, onChange: (Int) -> Unit, modifier: Modifier = M
 private fun StepButton(symbol: String, desc: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(44.dp)
-            .background(BnbColors.White, CircleShape)
-            .border(1.5.dp, BnbColors.Line, CircleShape)
+            .size(46.dp)
+            .background(BnbColors.Cream, CircleShape)
+            .border(2.dp, if (enabled) BnbColors.OliveDeep else BnbColors.Line, CircleShape)
             .clip(CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = desc },
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            symbol, fontSize = 22.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold,
+            symbol, fontSize = 24.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold,
             color = if (enabled) BnbColors.OliveDeep else Color(0xFFCFC7B8),
         )
     }
@@ -281,14 +345,16 @@ private fun StepButton(symbol: String, desc: String, enabled: Boolean, onClick: 
 
 @Composable
 private fun ReviewsSection(state: ReviewsState) {
-    Column(Modifier.padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Ulasan", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = BnbColors.Dark)
-        when (state) {
-            ReviewsState.Loading -> Hint("Memuat ulasan…")
-            ReviewsState.Failed -> Hint("Ulasan belum bisa dimuat.")
-            is ReviewsState.Loaded ->
-                if (state.reviews.isEmpty()) Hint("Belum ada ulasan untuk produk ini.")
-                else state.reviews.forEach { ReviewItem(it) }
+    SheetCard {
+        Text("Ulasan", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark)
+        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            when (state) {
+                ReviewsState.Loading -> Hint("Memuat ulasan…")
+                ReviewsState.Failed -> Hint("Ulasan belum bisa dimuat.")
+                is ReviewsState.Loaded ->
+                    if (state.reviews.isEmpty()) Hint("Belum ada ulasan untuk produk ini.")
+                    else state.reviews.forEach { ReviewItem(it) }
+            }
         }
     }
 }
@@ -299,7 +365,7 @@ private fun ReviewItem(r: ProductReview) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(BnbColors.White, shape)
+            .background(BnbColors.Cream, shape)
             .border(1.dp, BnbColors.Line, shape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {

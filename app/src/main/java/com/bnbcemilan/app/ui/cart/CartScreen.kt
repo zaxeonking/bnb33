@@ -377,7 +377,7 @@ private fun EmptyCart() {
     }
 }
 
-/** Kartu satu item: gambar di kiri, nama + variasi + harga di tengah, hapus di kanan atas, stepper di kanan bawah. */
+/** Kartu satu item (tanpa gambar): nama + variasi + harga di kiri, hapus di kanan atas, stepper di kanan bawah. */
 @Composable
 private fun CartLineCard(
     line: CartLine,
@@ -395,21 +395,7 @@ private fun CartLineCard(
             .padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            Modifier
-                .size(84.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFF6EAD2), Color(0xFFE7D3AE)))),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                BnbIcons.forCategory(line.product.category, line.product.category, false),
-                contentDescription = null,
-                tint = BnbColors.Brown.copy(alpha = 0.5f),
-                modifier = Modifier.size(34.dp),
-            )
-        }
-        Column(Modifier.weight(1f).heightIn(min = 84.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.weight(1f).heightIn(min = 64.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(

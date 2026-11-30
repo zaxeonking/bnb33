@@ -26,12 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -47,32 +41,25 @@ import kotlinx.coroutines.delay
 private data class BannerSlide(
     val label: String,
     val title: String,
-    /** Bagian judul yang diwarnai oranye. */
-    val highlight: String,
     val subtitle: String,
     val background: Color,
     val accent: Color,
     /** Ganti dengan gambar banner sendiri (taruh di res/drawable-nodpi). Sementara memakai logo. */
     val image: Int,
-) {
-    /** Oranye terang agar terbaca di latar gelap. */
-    val accentText: Color get() = Color(0xFFFFA63D)
-}
+)
 
 private val Slides = listOf(
     BannerSlide(
         label = "Promo Spesial",
-        title = "Jajan Enak Harga Hemat!",
-        highlight = "Hemat!",
-        subtitle = "Nikmati lezatnya bersama BnB Cemilan",
+        title = "Jajan Enak, Harga Hemat!",
+        subtitle = "Nikmati berbagai menu lezat di BnB Cemilan.",
         background = BnbColors.OliveDeep,
         accent = BnbColors.Orange,
         image = R.drawable.logo,
     ),
     BannerSlide(
         label = "Menu Favorit",
-        title = "Camilan Favorit Selalu Ada",
-        highlight = "Selalu Ada",
+        title = "Camilan Favoritmu Ada di Sini",
         subtitle = "Pilih, tambah ke keranjang, selesai.",
         background = BnbColors.Brown,
         accent = BnbColors.Orange,
@@ -80,8 +67,7 @@ private val Slides = listOf(
     ),
     BannerSlide(
         label = "Pesan Praktis",
-        title = "Pesan Online Tinggal Ambil",
-        highlight = "Tinggal Ambil",
+        title = "Pesan Online, Tinggal Ambil",
         subtitle = "Tanpa antre, tanpa ribet.",
         background = BnbColors.Olive,
         accent = BnbColors.OrangeDeep,
@@ -109,12 +95,12 @@ fun HomeBanner(onOrder: () -> Unit, modifier: Modifier = Modifier) {
     }
 
     val shape = RoundedCornerShape(24.dp)
-    Box(modifier.fillMaxWidth().height(212.dp).clip(shape)) {
+    Box(modifier.fillMaxWidth().height(196.dp).clip(shape)) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             BannerPage(Slides[page % Slides.size], onOrder)
         }
         Row(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
+            Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             val current = pager.currentPage % Slides.size
@@ -135,35 +121,26 @@ private fun BannerPage(slide: BannerSlide, onOrder: () -> Unit) {
     Row(
         Modifier
             .fillMaxSize()
-            .background(Brush.linearGradient(listOf(slide.background, lerp(slide.background, Color.Black, 0.3f))))
-            .drawBehind {
-                drawCircle(Color.White.copy(alpha = 0.06f), radius = size.height * 0.85f, center = Offset(size.width * 0.88f, size.height * 0.45f))
-            }
-            .padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 26.dp),
+            .background(slide.background)
+            .padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                Modifier
-                    .background(slide.accent, RoundedCornerShape(999.dp))
-                    .padding(start = 8.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Icon(BnbIcons.Megaphone, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
-                Text(slide.label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            }
-            val titleText = buildAnnotatedString {
-                append(slide.title)
-                val i = slide.title.indexOf(slide.highlight)
-                if (i >= 0) addStyle(SpanStyle(color = slide.accentText), i, i + slide.highlight.length)
-            }
             Text(
-                titleText,
+                slide.label,
                 color = Color.White,
-                fontSize = 22.sp,
-                lineHeight = 26.sp,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .background(slide.accent, RoundedCornerShape(999.dp))
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+            )
+            Text(
+                slide.title,
+                color = Color.White,
+                fontSize = 18.sp,
+                lineHeight = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 2,
             )
@@ -180,7 +157,7 @@ private fun BannerPage(slide: BannerSlide, onOrder: () -> Unit) {
                     .clip(RoundedCornerShape(999.dp))
                     .background(slide.accent)
                     .clickable(role = Role.Button, onClick = onOrder)
-                    .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                    .padding(start = 14.dp, end = 10.dp, top = 7.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -190,15 +167,15 @@ private fun BannerPage(slide: BannerSlide, onOrder: () -> Unit) {
         }
         Box(
             Modifier
-                .size(104.dp)
-                .background(BnbColors.Cream, CircleShape),
-            contentAlignment = Alignment.Center,
+                .widthIn(max = 110.dp)
+                .background(BnbColors.Cream, RoundedCornerShape(20.dp))
+                .padding(8.dp),
         ) {
             Image(
                 painter = painterResource(slide.image),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.height(76.dp).aspectRatio(492f / 512f),
+                modifier = Modifier.height(88.dp).aspectRatio(492f / 512f),
             )
         }
     }
