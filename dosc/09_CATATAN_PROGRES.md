@@ -20,7 +20,7 @@
 - [~] F6 Keranjang & checkout (6a ☑ 6b ☑ 6c ☑ 6d ☑ kode ditulis; menunggu CI + cek di HP + checkpoint pesanan sungguhan)
 - [~] F7 Pesanan, notifikasi, ulasan (kode ditulis; menunggu CI + cek di HP + checkpoint ubah status lewat admin web)
 - [ ] F8 Realtime & latar belakang
-- [~] F9 Poles Liquid Glass (bagian 1: tab bar geser; bagian 4a: transisi antar tab; sisanya — intro goo, blur, transisi kategori, haptic lain, aksesibilitas — belum)
+- [~] F9 Poles Liquid Glass (bagian 1: tab bar geser; bagian 2: intro goo; bagian 3: efek kaca/blur; bagian 4a: transisi antar tab; sisanya — transisi kategori, animasi lonceng, haptic lain, aksesibilitas — belum)
 - [ ] F10 QA kompatibilitas
 - [ ] F11 Rilis
 
@@ -57,7 +57,6 @@ Laporkan hasil ke chat berikutnya sebelum lanjut Fase 7.
 - Kotlin mendukung komentar BERSARANG: jangan menulis `/*` (mis. `/api/*`) di dalam komentar `/** ... */`. Tulis `/api/...`.
 - Font Poppins belum dibundel (pakai font sistem). Tambahkan file font ke `res/font/` lalu pasang di `Type.kt` (tak bisa diunduh dari sisi Claude tanpa jaringan).
 - NightLock memakai jam perangkat. Web mengoreksi dengan header `Date` server; belum diport (jam HP meleset bisa membuka/menutup kunci salah).
-- Tab bar belum blur sungguhan & belum bisa digeser (Fase 9). Intro goo juga Fase 9.
 - Teks "Cara Pesan" memakai tangkapan layar versi web (gambar lama); ganti dengan tangkapan layar aplikasi bila sudah mau.
 - `Dp.toPx()` hanya bisa di scope Density (DrawScope, `drawBehind`, `with(density)`). Blok transform `withTransform({ ... })` BUKAN scope Density: hitung nilainya di luar.
 - Log CI sangat panjang (±74 rb baris) karena D8 di AGP 8.13.0 tidak paham metadata Kotlin 2.3 dan mencetak stack trace per class `kotlinx.serialization`. Hanya peringatan. Hilang bila AGP dinaikkan (tunggu keputusan pemilik, aturan "jangan ubah versi di tengah jalan").
@@ -85,3 +84,22 @@ Laporkan hasil ke chat berikutnya sebelum lanjut Fase 8.
 
 | 2026-12-01 | F9 (nav) | Menunggu CI | Tab bar geser mengikuti jari: `TabDrag` (aturan murni + `TabDragTest`) dan `BnbTabBar` (pointerInput Initial pass, kunci 8dp, ikon naik keluar kapsul, indikator melar, komit >20% lebar layar atau flick >20dp & >0,5dp/ms, animasi 340ms, boleh lompat >1 tab, haptic ringan saat ikon berganti). Belum dibuild di sisi Claude. |
 | 2026-12-01 | F9 (transisi tab) | Menunggu CI | `AnimatedContent` di `AppRoot`: geser 1/10 lebar + fade searah urutan tab (`NavRules.direction`), 340ms, state tiap tab tetap tersimpan, dimatikan bila animasi sistem = 0. Belum dibuild di sisi Claude. |
+| 2026-12-01 | F9 (kaca/blur) | Menunggu CI | Paket baru `ui/glass`: `GlassRules` (murni + `GlassRulesTest`), `GlassBackdrop` (`rememberGlassBackdrop`, `Modifier.glassSource`, `Modifier.glassPanel`, `drawGlassBubble`). Isi halaman (di bawah header) direkam ke satu `GraphicsLayer`; tab bar menggambar salinan terburamkan (sigma 20dp, saturasi 1,7, area blur diperlebar 3 sigma) dari bagian yang tepat di belakangnya, lalu lapisan warna 0,78 -> 0,56, pantulan cahaya 118deg, dan garis tepi dalam. Android 12+ (API 31) = blur sungguhan; Android 6-11 = fallback latar krem 0,96 + garis tepi + pantulan (tanpa `GraphicsLayer`, tanpa biaya tambahan). Gelembung kaca kecil muncul di belakang ikon yang terangkat saat digeser. `BnbTabBar` kini menerima `backdrop`; `AppRoot` memasang `glassSource` di wadah isi. Belum dibuild di sisi Claude. |
+
+## Checkpoint F9 bagian 3 (tugas pemilik)
+1. CI hijau (termasuk `GlassRulesTest`), pasang APK.
+2. HP Android 12+: geser daftar menu pelan-pelan; kartu produk di belakang tab bar harus tampak buram (bukan tajam) dan ikut bergerak mulus tanpa patah. Cek juga saat pindah tab (animasi geser) dan saat daftar kosong.
+3. HP Android 6-11 (atau emulator API 23/29): tab bar tampak krem hampir pekat dengan garis tepi; isi di belakang hampir tak terlihat, tidak ada crash.
+4. Geser tab bar dengan jari: gelembung kaca muncul di belakang ikon yang naik, hilang saat jari diangkat.
+5. Putar layar & tab bar di tablet/lipat (lebar maks 480dp di tengah): blur tetap pas di belakang bar, tidak bergeser.
+Laporkan: apakah blur terlihat benar, apakah ada kedipan saat pertama kali tampil, dan rasa gerak dibanding PWA.
+
+## Bug / utang teknis F9 (kaca)
+- Radial-gradient elips "pantulan cahaya" di web (`radial-gradient(120% 80% at 12% -30%)`) tidak diport (Compose hanya punya radial bulat); yang diport pantulan linear 118deg + sorot garis tepi atas.
+- Tetesan air dekoratif (`.tabbar__drop`) belum diport.
+- Blur memakai `GraphicsLayer` + `RenderEffect` (API 31+). Kalau perangkat Android 12+ tertentu menampilkan blur salah posisi, kembalikan dengan membuat `GlassRules.supportsBlur` selalu false (fallback otomatis).
+- Satu frame pertama bisa tanpa blur (posisi panel baru diketahui setelah tata letak pertama); tertutup oleh intro saat app dibuka.
+- Hanya tab bar yang berkaca (sama dengan web: hanya `.tabbar` memakai backdrop-filter). ModalBottomSheet berada di jendela terpisah sehingga tidak bisa memburamkan isi di belakangnya.
+
+| 2026-12-01 | F9 (splash) | Menunggu CI | Laporan: ada "kotak" sebelum splash saat app dibuka. Dugaan: ikon splash `splash_empty` berupa `<shape>` 1dp ditolak Android 12+ lalu ikon peluncur tampil di kotak. Diganti vektor 108dp transparan + `windowSplashScreenIconBackgroundColor` = krem. Belum dibuild; bila kotak masih ada, kirim tangkapan layar + versi Android. |
+| 2026-12-01 | F9 (splash 2) | Menunggu CI | Permintaan: hilangkan kotak. Ditambah `values-v31/themes.xml`: atribut platform splash (latar, ikon kosong, latar ikon, branding) diisi langsung, semuanya krem/transparan. Splash sistem Android 12+ tidak bisa dimatikan total, tapi kini polos krem. |

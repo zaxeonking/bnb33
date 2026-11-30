@@ -55,6 +55,8 @@ import com.bnbcemilan.app.ui.nav.NavRules
 import com.bnbcemilan.app.ui.nav.TabBarSpace
 import com.bnbcemilan.app.ui.nav.TabDrag
 import com.bnbcemilan.app.ui.components.rememberReducedMotion
+import com.bnbcemilan.app.ui.glass.glassSource
+import com.bnbcemilan.app.ui.glass.rememberGlassBackdrop
 import com.bnbcemilan.app.ui.notif.NotifSheet
 import com.bnbcemilan.app.ui.overlay.IntroOverlay
 import com.bnbcemilan.app.ui.overlay.NightLockOverlay
@@ -96,6 +98,8 @@ fun AppRoot(container: AppContainer) {
     var showNotif by rememberSaveable { mutableStateOf(false) }
     val stateHolder = rememberSaveableStateHolder()
     val reducedMotion = rememberReducedMotion()
+    // Latar untuk tab bar kaca: isi halaman direkam di sini, tab bar memburamkan bagian di belakangnya.
+    val glass = rememberGlassBackdrop()
 
     // Ketukan notifikasi sistem -> pindah tab (MainActivity menaruh permintaannya di container).
     LaunchedEffect(navRequest) {
@@ -182,7 +186,10 @@ fun AppRoot(container: AppContainer) {
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .then(if (hideHeader) Modifier.statusBarsPadding() else Modifier),
+                    .then(if (hideHeader) Modifier.statusBarsPadding() else Modifier)
+                    // Urutan penting: latar Cream di SESUDAH glassSource supaya ikut terekam (blur tak tembus).
+                    .glassSource(glass)
+                    .background(BnbColors.Cream),
             ) {
                 // Tiap tab menyimpan state-nya sendiri (scroll, panel terbuka) saat berpindah.
                 AnimatedContent(
@@ -273,6 +280,7 @@ fun AppRoot(container: AppContainer) {
                 selected = tab,
                 cartCount = cartCount,
                 onSelect = { tab = it },
+                backdrop = glass,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()

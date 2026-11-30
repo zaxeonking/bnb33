@@ -4,6 +4,8 @@
     <style name="Theme.BnbCemilan.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/cream</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_empty</item>
+        <!-- Android 12+: latar kotak ikon disamakan dengan latar splash supaya tak tampak kotak -->
+        <item name="windowSplashScreenIconBackgroundColor">@color/cream</item>
         <item name="postSplashScreenTheme">@style/Theme.BnbCemilan</item>
     </style>
 

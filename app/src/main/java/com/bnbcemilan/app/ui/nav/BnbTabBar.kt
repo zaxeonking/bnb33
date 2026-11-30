@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -72,6 +73,9 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.bnbcemilan.app.ui.components.CountBadge
 import com.bnbcemilan.app.ui.components.rememberReducedMotion
+import com.bnbcemilan.app.ui.glass.GlassBackdrop
+import com.bnbcemilan.app.ui.glass.drawGlassBubble
+import com.bnbcemilan.app.ui.glass.glassPanel
 import com.bnbcemilan.app.ui.icons.BnbIcons
 import com.bnbcemilan.app.ui.theme.BnbColors
 
@@ -91,13 +95,15 @@ private fun AppTab.icon(): ImageVector = when (this) {
  * Tab bar "kaca" mengambang. Bisa diketuk atau digeser mengikuti jari (Fase 9): geser horizontal
  * terkunci setelah 8dp, ikon di bawah jari naik keluar kapsul, indikator cair mengikuti, halaman
  * tidak ikut bergerak. Tujuan = tab tempat ikon berada saat jari diangkat (lihat [TabDrag]).
- * Blur sungguhan menyusul terpisah.
+ * Latar kaca: di Android 12+ memburamkan isi halaman di belakangnya ([backdrop]); di Android 6-11
+ * memakai latar translusen hampir pekat + garis tepi (lihat `ui/glass`).
  */
 @Composable
 fun BnbTabBar(
     selected: AppTab,
     cartCount: Int,
     onSelect: (AppTab) -> Unit,
+    backdrop: GlassBackdrop,
     modifier: Modifier = Modifier,
 ) {
     val tabs = AppTab.entries
@@ -117,12 +123,7 @@ fun BnbTabBar(
             modifier = modifier
                 .height(DockHeight)
                 .shadow(14.dp, shape, ambientColor = Color(0x402D2D2D), spotColor = Color(0x402D2D2D))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xF2FFFDF8), Color(0xE8F8F5F0))
-                    ),
-                    shape,
-                )
+                .glassPanel(backdrop, shape)
                 .border(1.dp, Color.White.copy(alpha = 0.7f), shape),
         ) {
             BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)) {
@@ -299,13 +300,16 @@ private fun TabItem(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.graphicsLayer {
-                // Ikon di bawah jari membesar dan naik keluar dari kapsul (tidak ada clip).
-                val grow = 0.18f * proximity + 0.22f * lift * proximity
-                scaleX = 1f + grow
-                scaleY = 1f + grow
-                translationY = -(1.dp.toPx() * proximity) - (14.dp.toPx() * lift * proximity)
-            },
+            Modifier
+                .graphicsLayer {
+                    // Ikon di bawah jari membesar dan naik keluar dari kapsul (tidak ada clip).
+                    val grow = 0.18f * proximity + 0.22f * lift * proximity
+                    scaleX = 1f + grow
+                    scaleY = 1f + grow
+                    translationY = -(1.dp.toPx() * proximity) - (14.dp.toPx() * lift * proximity)
+                }
+                // Gelembung kaca kecil di belakang ikon yang terangkat; ikut transformasi di atas.
+                .drawBehind { drawGlassBubble(lift * proximity) },
         ) {
             Icon(
                 imageVector = tab.icon(),

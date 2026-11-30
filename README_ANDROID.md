@@ -1,5 +1,6 @@
 # BnB Cemilan — Android (Kotlin + Jetpack Compose)
 
+Fase 9 (bagian 3): efek kaca/blur tab bar (blur sungguhan Android 12+, fallback translusen Android 6-11).
 Fase 4: shell UI (tema, navigasi 4 tab + BackHandler, header, beranda, Night Lock, intro sederhana). Layar debug Fase 3 dibuang.
 Fase 1: skeleton aplikasi + CI (selesai).
 Fase 3: data layer (OkHttp + kotlinx.serialization, DataStore, CatalogRepo) + layar debug di build debug.
