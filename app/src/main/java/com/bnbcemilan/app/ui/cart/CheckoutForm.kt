@@ -1,5 +1,6 @@
 package com.bnbcemilan.app.ui.cart
 
+import com.bnbcemilan.app.ui.icons.BnbIcons
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -103,52 +105,57 @@ internal fun CheckoutForm(
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.wrapWidth(520.dp).padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.wrapWidth(520.dp).padding(top = 6.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
 
-            // Nama
-            Column(Modifier.bringIntoViewRequester(nameRequester)) {
-                FieldLabel("Nama pemesan")
-                BnbTextField(
-                    value = checkout.name,
-                    onValueChange = { checkout.name = it },
-                    placeholder = "Nama kamu",
-                    maxLength = Checkout.MAX_NAME,
-                    isError = checkout.nameError,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, keyboardType = KeyboardType.Text),
-                    focusRequester = nameFocus,
-                    onFocusChange = { if (it) checkout.closeKeypad() },
-                )
-                FieldError(if (checkout.nameError) Checkout.ERR_NAME else null)
-            }
-
-            // Kelas (tanpa keyboard sistem)
-            Column(Modifier.bringIntoViewRequester(kelasRequester)) {
-                FieldLabel("Kelas")
-                KelasField(
-                    value = checkout.kelas,
-                    active = checkout.keypadOpen,
-                    isError = checkout.kelasError != null,
-                    onClick = {
-                        focusManager.clearFocus()
-                        keyboard?.hide()
-                        checkout.openKeypad()
-                    },
-                )
-                FieldError(checkout.kelasError)
+            // Informasi pemesan: nama + kelas (keypad sendiri)
+            Column {
+                SectionTitle("Informasi Pemesan")
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.bringIntoViewRequester(nameRequester)) {
+                        BnbTextField(
+                            value = checkout.name,
+                            onValueChange = { checkout.name = it },
+                            placeholder = "Nama kamu",
+                            maxLength = Checkout.MAX_NAME,
+                            isError = checkout.nameError,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, keyboardType = KeyboardType.Text),
+                            focusRequester = nameFocus,
+                            onFocusChange = { if (it) checkout.closeKeypad() },
+                            label = "Nama Pemesan",
+                            leadingIcon = BnbIcons.User,
+                        )
+                        FieldError(if (checkout.nameError) Checkout.ERR_NAME else null)
+                    }
+                    Column(Modifier.bringIntoViewRequester(kelasRequester)) {
+                        KelasField(
+                            value = checkout.kelas,
+                            active = checkout.keypadOpen,
+                            isError = checkout.kelasError != null,
+                            onClick = {
+                                focusManager.clearFocus()
+                                keyboard?.hide()
+                                checkout.openKeypad()
+                            },
+                        )
+                        FieldError(checkout.kelasError)
+                    }
+                }
             }
 
             // Pengambilan
             Column {
-                FieldLabel("Pengambilan")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionTitle("Pengambilan")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SegOption(
-                        label = "\uD83D\uDECD\uFE0F ${PickupMethod.SELF.label}",
+                        label = PickupMethod.SELF.label,
+                        icon = BnbIcons.Bag,
                         selected = checkout.pickup == PickupMethod.SELF,
                         onClick = { checkout.pickup = PickupMethod.SELF; checkout.closeKeypad() },
                         modifier = Modifier.weight(1f),
                     )
                     SegOption(
-                        label = "\uD83D\uDEF5 ${PickupMethod.DELIVERY.label}",
+                        label = PickupMethod.DELIVERY.label,
+                        icon = BnbIcons.Scooter,
                         selected = checkout.pickup == PickupMethod.DELIVERY,
                         onClick = { checkout.pickup = PickupMethod.DELIVERY; checkout.closeKeypad() },
                         modifier = Modifier.weight(1f),
@@ -158,11 +165,11 @@ internal fun CheckoutForm(
 
             // Catatan
             Column {
-                FieldLabel("Catatan (opsional)")
+                SectionTitle("Catatan Tambahan")
                 BnbTextField(
                     value = checkout.note,
                     onValueChange = { checkout.note = it },
-                    placeholder = "Contoh: sambal dipisah",
+                    placeholder = "Contoh: tanpa sambal, lebih pedas, dll...",
                     maxLength = Checkout.MAX_NOTE,
                     singleLine = false,
                     minLines = 2,
@@ -174,16 +181,18 @@ internal fun CheckoutForm(
 
             // Metode pembayaran
             Column(Modifier.bringIntoViewRequester(paymentRequester)) {
-                FieldLabel("Metode pembayaran")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionTitle("Metode Pembayaran")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SegOption(
-                        label = "\uD83D\uDCF1 QRIS",
+                        label = "QRIS",
+                        icon = BnbIcons.Qr,
                         selected = checkout.payMethod == PayMethod.QRIS,
                         onClick = { checkout.selectMethod(PayMethod.QRIS); checkout.closeKeypad() },
                         modifier = Modifier.weight(1f),
                     )
                     SegOption(
-                        label = "\uD83D\uDCB5 Cash",
+                        label = "Cash",
+                        icon = BnbIcons.Cash,
                         selected = checkout.payMethod == PayMethod.CASH,
                         onClick = { checkout.selectMethod(PayMethod.CASH); checkout.closeKeypad() },
                         modifier = Modifier.weight(1f),
@@ -200,7 +209,9 @@ internal fun CheckoutForm(
             )
 
             // Ringkasan
-            SummaryCard {
+            Column {
+              SectionTitle("Ringkasan Pesanan")
+              SummaryCard {
                 lines.forEach { l ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         val variant = if (l.variantLabel.isNotEmpty()) " (${l.variantLabel})" else ""
@@ -208,24 +219,22 @@ internal fun CheckoutForm(
                         Text(Money.formatRp(l.subtotal), fontSize = 13.5.sp, color = BnbColors.Dark)
                     }
                 }
+              }
             }
         }
     }
 }
 
-/** Kolom Kelas: tampak seperti input, tetapi hanya membuka keypad kelas (bukan keyboard sistem). */
+/** Kolom Kelas: tampak seperti input (ikon + label kecil + panah), tetapi hanya membuka keypad kelas. */
 @Composable
 private fun KelasField(value: String, active: Boolean, isError: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 50.dp)
-            .background(BnbColors.White, shape)
-            .border(1.5.dp, fieldBorder(isError, active), shape)
-            .clickable(role = Role.Button, onClickLabel = "Buka keyboard kelas", onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 13.dp),
-        contentAlignment = Alignment.CenterStart,
+    FieldFrame(
+        isError = isError,
+        active = active,
+        modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Buka keyboard kelas", onClick = onClick),
+        label = "Kelas",
+        leadingIcon = BnbIcons.BookOpen,
+        trailingIcon = BnbIcons.ChevronDown,
     ) {
         if (value.isEmpty()) {
             Text("Contoh: X-E4", color = BnbColors.Muted.copy(alpha = 0.7f), fontSize = 15.sp)

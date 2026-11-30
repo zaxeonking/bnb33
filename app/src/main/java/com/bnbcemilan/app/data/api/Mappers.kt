@@ -61,7 +61,6 @@ fun CategoryDto.toDomain(): Category? {
     return Category(
         id = cid,
         name = cname,
-        emoji = emoji ?: "",
         color = color ?: "",
         sortOrder = sortOrder.asIntOrNull(),
     )

@@ -44,6 +44,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.foundation.text.InlineTextContent
 import com.bnbcemilan.app.core.Money
 import com.bnbcemilan.app.domain.MenuRules
 import com.bnbcemilan.app.domain.model.Product
@@ -60,6 +64,8 @@ fun ProductCard(
     onOpen: () -> Unit,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Versi ringkas untuk baris geser di Beranda (font, jarak, dan tombol + lebih kecil). */
+    compact: Boolean = false,
 ) {
     val sold = product.isSold
     val dim = if (sold) 0.38f else 1f
@@ -71,44 +77,50 @@ fun ProductCard(
             .clickable(onClick = onOpen, role = Role.Button),
     ) {
         Column(Modifier.fillMaxSize()) {
-            if ((product.bestSeller ?: 0) > 0) BestSellerBadge(Modifier.padding(start = 12.dp, top = 10.dp))
+            if ((product.bestSeller ?: 0) > 0) BestSellerBadge(Modifier.padding(start = if (compact) 10.dp else 12.dp, top = if (compact) 8.dp else 10.dp))
             Column(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .background(if (sold) Color.White.copy(alpha = 0.55f) else Color.Transparent)
-                    .padding(start = 12.dp, end = 12.dp, top = if ((product.bestSeller ?: 0) > 0) 8.dp else 14.dp, bottom = 12.dp),
+                    .padding(
+                        start = if (compact) 10.dp else 12.dp,
+                        end = if (compact) 10.dp else 12.dp,
+                        top = if ((product.bestSeller ?: 0) > 0) (if (compact) 6.dp else 8.dp) else (if (compact) 10.dp else 14.dp),
+                        bottom = if (compact) 8.dp else 12.dp,
+                    ),
             ) {
                 Text(
                     product.name,
-                    fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = BnbColors.Dark,
+                    fontSize = if (compact) 13.sp else 14.sp, lineHeight = if (compact) 17.sp else 18.sp,
+                    fontWeight = FontWeight.SemiBold, color = BnbColors.Dark,
                     maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(dim),
                 )
                 if (product.desc.isNotEmpty()) {
                     Text(
                         product.desc,
-                        fontSize = 12.sp, lineHeight = 17.sp, color = BnbColors.Muted,
-                        maxLines = 3, overflow = TextOverflow.Ellipsis,
+                        fontSize = if (compact) 11.sp else 12.sp, lineHeight = if (compact) 15.sp else 17.sp, color = BnbColors.Muted,
+                        maxLines = if (compact) 2 else 3, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 3.dp).alpha(dim),
                     )
                 }
                 Spacer(Modifier.weight(1f))
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(if (compact) 4.dp else 10.dp))
                 Row(
-                    Modifier.fillMaxWidth().height(44.dp),
+                    Modifier.fillMaxWidth().height(if (compact) 38.dp else 44.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
                         Money.formatRp(product.price),
-                        fontSize = 15.sp, fontWeight = FontWeight.Bold, color = BnbColors.Olive,
+                        fontSize = if (compact) 14.sp else 15.sp, fontWeight = FontWeight.Bold, color = BnbColors.Olive,
                         textDecoration = if (sold) TextDecoration.LineThrough else null,
                         modifier = Modifier.weight(1f).alpha(dim),
                         maxLines = 1,
                     )
-                    if (!sold) AddButton(name = product.name, onClick = onAdd)
+                    if (!sold) AddButton(name = product.name, compact = compact, onClick = onAdd)
                 }
-                MetaRow(product, onOpen)
+                MetaRow(product, onOpen, compact)
             }
         }
         if (sold) SoldStamp(Modifier.matchParentSize())
@@ -116,12 +128,12 @@ fun ProductCard(
 }
 
 @Composable
-private fun AddButton(name: String, onClick: () -> Unit) {
+private fun AddButton(name: String, compact: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Box(
         Modifier
-            .size(48.dp)
+            .size(if (compact) 42.dp else 48.dp)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "Tambah $name" },
         contentAlignment = Alignment.Center,
@@ -129,25 +141,32 @@ private fun AddButton(name: String, onClick: () -> Unit) {
         Box(
             Modifier
                 .scale(if (pressed) 0.88f else 1f)
-                .size(40.dp)
+                .size(if (compact) 34.dp else 40.dp)
                 .shadow(4.dp, CircleShape, ambientColor = BnbColors.Orange, spotColor = BnbColors.Orange)
                 .background(if (pressed) BnbColors.OrangeDeep else BnbColors.Orange, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Text("+", color = BnbColors.White, fontSize = 24.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium)
+            Text(
+                "+", color = BnbColors.White,
+                fontSize = if (compact) 20.sp else 24.sp, lineHeight = if (compact) 20.sp else 24.sp,
+                fontWeight = FontWeight.Medium,
+            )
         }
     }
 }
 
-/** "★ 4.9 | 125 terjual" atau "Belum ada rating | 125 terjual". Terjual hanya bila datanya ada. */
+private const val STAR_ID = "star"
+
+/** "(bintang) 4.9 | 125 terjual" atau "Belum ada rating | 125 terjual". Terjual hanya bila datanya ada. */
 @Composable
-private fun MetaRow(p: Product, onOpen: () -> Unit) {
+private fun MetaRow(p: Product, onOpen: () -> Unit, compact: Boolean) {
     val has = MenuRules.hasRating(p)
     val rating = if (has) MenuRules.ratingText(p.ratingAvg ?: 0.0) else null
     val label = "Lihat ulasan ${p.name}" + (if (has) ": rating $rating dari ${p.ratingCount} ulasan" else "")
     val text = buildAnnotatedString {
         if (has) {
-            withStyle(SpanStyle(color = BnbColors.Orange)) { append("★ ") }
+            appendInlineContent(STAR_ID, "bintang")
+            append(" ")
             withStyle(SpanStyle(color = BnbColors.Dark, fontWeight = FontWeight.SemiBold)) { append(rating) }
         } else {
             append("Belum ada rating")
@@ -159,9 +178,14 @@ private fun MetaRow(p: Product, onOpen: () -> Unit) {
     }
     Text(
         text,
-        fontSize = 11.5.sp, lineHeight = 15.sp, color = BnbColors.Muted,
+        inlineContent = mapOf(
+            STAR_ID to InlineTextContent(Placeholder(12.sp, 12.sp, PlaceholderVerticalAlign.TextCenter)) {
+                Icon(BnbIcons.StarFilled, contentDescription = null, tint = BnbColors.Orange, modifier = Modifier.fillMaxSize())
+            },
+        ),
+        fontSize = if (compact) 11.sp else 11.5.sp, lineHeight = 15.sp, color = BnbColors.Muted,
         modifier = Modifier
-            .padding(top = 6.dp)
+            .padding(top = if (compact) 2.dp else 6.dp)
             .clickable(onClick = onOpen)
             .semantics { contentDescription = label },
     )

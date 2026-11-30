@@ -1,5 +1,20 @@
 package com.bnbcemilan.app.ui.cart
 
+import com.bnbcemilan.app.ui.icons.BnbIcons
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -85,9 +100,11 @@ fun CartScreen(
     onGoMenu: () -> Unit,
     bottomSpace: Dp,
     modifier: Modifier = Modifier,
+    onClear: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val step = checkout.step
+    var confirmClear by remember { mutableStateOf(false) }
 
     val catalog = remember(catalogState.products) { catalogState.catalog }
     val lines = remember(catalog, entries) { CartRules.lines(catalog, entries) }
@@ -123,17 +140,35 @@ fun CartScreen(
         if (lines.isEmpty() && catalogReady && (step == CartStep.CHECKOUT || step == CartStep.SKELETON)) checkout.showCart()
     }
 
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            containerColor = BnbColors.White,
+            title = { Text("Kosongkan keranjang?", fontWeight = FontWeight.Bold, color = BnbColors.OliveDeep) },
+            text = { Text("Semua item di keranjang akan dihapus.", color = BnbColors.Muted) },
+            confirmButton = {
+                TextButton(onClick = { confirmClear = false; onClear() }) { Text("Kosongkan", color = ErrorRed, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) { Text("Batal", color = BnbColors.Dark) }
+            },
+        )
+    }
+
     Column(modifier.fillMaxSize().imePadding()) {
         TitleRow(
             title = when (step) {
                 CartStep.CART -> "Keranjang"
-                CartStep.SKELETON, CartStep.CHECKOUT -> "Detail Pesanan"
+                CartStep.SKELETON, CartStep.CHECKOUT -> "Checkout"
                 CartStep.SUCCESS -> "Pesanan Dikirim"
             },
             showBack = step == CartStep.CHECKOUT || step == CartStep.SKELETON,
             backEnabled = step == CartStep.CHECKOUT && !checkout.submitting,
             skeletonTitle = step == CartStep.SKELETON,
             onBack = { checkout.showCart() },
+            showClear = step == CartStep.CART && lines.isNotEmpty(),
+            onClear = { confirmClear = true },
+            showLock = step == CartStep.CHECKOUT,
         )
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -164,7 +199,7 @@ fun CartScreen(
                             },
                             onCopyReceipt = {
                                 val ok = Clipboard.copy(context, "Struk pesanan", info.receipt)
-                                checkout.showMessage(if (ok) "Struk disalin \u2713" else "Struk gagal disalin.", 2500L)
+                                checkout.showMessage(if (ok) "Struk disalin." else "Struk gagal disalin.", 2500L)
                             },
                             onGoMenu = {
                                 checkout.showCart()
@@ -194,23 +229,23 @@ fun CartScreen(
                     Skel(height = 14.dp, widthFraction = 0.4f, radius = 6.dp)
                     Skel(height = 26.dp, widthFraction = 0.38f)
                 }
-                Skel(height = 48.dp, radius = 14.dp)
+                Skel(height = 54.dp, radius = 22.dp)
             }
             step == CartStep.CART && lines.isNotEmpty() -> FooterBox(footerBottom) {
                 TotalRow("Total pembayaran ($count item)", total)
-                BnbButton("Lanjut Pesan", { checkout.goCheckout() }, Modifier.fillMaxWidth())
+                BnbButton("Lanjut Pesan", { checkout.goCheckout() }, Modifier.fillMaxWidth(), trailingIcon = BnbIcons.Arrow)
             }
             step == CartStep.CART && entries.isEmpty() -> FooterBox(footerBottom) {
                 BnbButton("Lihat Menu", onGoMenu, Modifier.fillMaxWidth(), color = BnbColors.Olive)
             }
             step == CartStep.CHECKOUT -> FooterBox(footerBottom) {
-                TotalRow("Total pembayaran", total)
+                TotalRow("Total Pembayaran", total, strong = true)
                 val label = when {
-                    !checkout.submitting -> "PESAN SEKARANG"
-                    checkout.payMethod == PayMethod.QRIS -> "MENGUNGGAH BUKTI..."
-                    else -> "MENYIMPAN PESANAN..."
+                    !checkout.submitting -> "Pesan Sekarang"
+                    checkout.payMethod == PayMethod.QRIS -> "Mengunggah bukti..."
+                    else -> "Menyimpan pesanan..."
                 }
-                BnbButton(label, { checkout.submit(lines) }, Modifier.fillMaxWidth(), enabled = !checkout.submitting)
+                OliveButton(label, { checkout.submit(lines) }, Modifier.fillMaxWidth(), enabled = !checkout.submitting, leadingIcon = BnbIcons.Send)
             }
             else -> Unit
         }
@@ -226,26 +261,50 @@ private fun TitleRow(
     backEnabled: Boolean,
     skeletonTitle: Boolean,
     onBack: () -> Unit,
+    showClear: Boolean,
+    onClear: () -> Unit,
+    showLock: Boolean = false,
 ) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        Row(Modifier.wrapWidth(520.dp).padding(top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.wrapWidth(520.dp).height(56.dp)) {
             if (showBack) {
                 // Saat kerangka, tombol tetap menempati ruangnya tapi tak terlihat (layout tidak melompat).
                 Box(
                     Modifier
+                        .align(Alignment.CenterStart)
                         .size(44.dp)
                         .alpha(if (skeletonTitle) 0f else if (backEnabled) 1f else 0.4f)
                         .clickable(enabled = backEnabled, role = Role.Button, onClick = onBack)
                         .semantics { contentDescription = "Kembali ke keranjang" },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("\u2039", fontSize = 32.sp, color = BnbColors.OliveDeep, fontWeight = FontWeight.Bold)
+                    Icon(BnbIcons.Back, contentDescription = null, tint = BnbColors.OliveDeep, modifier = Modifier.size(24.dp))
                 }
             }
             if (skeletonTitle) {
-                Skel(height = 24.dp, widthFraction = 0.55f)
+                Skel(Modifier.align(Alignment.Center), height = 24.dp, widthFraction = 0.45f)
             } else {
-                Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = BnbColors.OliveDeep)
+                Text(
+                    title,
+                    fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = BnbColors.OliveDeep,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+            if (showLock) {
+                Box(Modifier.align(Alignment.CenterEnd).size(44.dp), contentAlignment = Alignment.Center) {
+                    Icon(BnbIcons.Lock, contentDescription = null, tint = BnbColors.OliveDeep, modifier = Modifier.size(22.dp))
+                }
+            }
+            if (showClear) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(44.dp)
+                        .clickable(role = Role.Button, onClickLabel = "Kosongkan keranjang", onClick = onClear),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(BnbIcons.Trash, contentDescription = null, tint = BnbColors.OliveDeep, modifier = Modifier.size(22.dp))
+                }
             }
         }
     }
@@ -280,14 +339,14 @@ private fun CartBody(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.wrapWidth(520.dp).padding(bottom = 16.dp)) {
+        Column(
+            Modifier.wrapWidth(520.dp).padding(top = 6.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             if (lines.isEmpty()) {
                 EmptyCart()
             } else {
-                lines.forEachIndexed { i, line ->
-                    CartLineRow(line, onInc, onDec, onRemove)
-                    if (i < lines.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(BnbColors.Line))
-                }
+                lines.forEach { line -> CartLineCard(line, onInc, onDec, onRemove) }
             }
         }
     }
@@ -295,58 +354,97 @@ private fun CartBody(
 
 @Composable
 private fun EmptyCart() {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(22.dp)
     Column(
         Modifier
-            .padding(top = 12.dp)
+            .padding(top = 6.dp)
             .fillMaxWidth()
             .background(BnbColors.White, shape)
-            .border(1.5.dp, BnbColors.Line, shape)
+            .border(1.dp, BnbColors.Line.copy(alpha = 0.7f), shape)
             .padding(horizontal = 16.dp, vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text("\uD83D\uDED2", fontSize = 40.sp)
+        Box(
+            Modifier.size(72.dp).background(Brush.linearGradient(listOf(Color(0xFFF6EAD2), Color(0xFFE7D3AE))), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(BnbIcons.Cart, contentDescription = null, tint = BnbColors.Brown.copy(alpha = 0.6f), modifier = Modifier.size(34.dp))
+        }
+        Spacer(Modifier.height(10.dp))
         Text("Keranjang masih kosong", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BnbColors.Dark)
         Text("Yuk pilih jajanan favoritmu!", fontSize = 14.sp, color = BnbColors.Muted, textAlign = TextAlign.Center)
     }
 }
 
+/** Kartu satu item: gambar di kiri, nama + variasi + harga di tengah, hapus di kanan atas, stepper di kanan bawah. */
 @Composable
-private fun CartLineRow(
+private fun CartLineCard(
     line: CartLine,
     onInc: (String) -> Unit,
     onDec: (String) -> Unit,
     onRemove: (String) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(line.name, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, lineHeight = 19.sp, color = BnbColors.Dark)
-                if (line.variantLabel.isNotEmpty()) {
-                    Text(
-                        line.variantLabel,
-                        fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = BnbColors.Brown,
-                        modifier = Modifier
-                            .padding(top = 3.dp)
-                            .background(androidx.compose.ui.graphics.Color(0xFFEFE7D6), RoundedCornerShape(999.dp))
-                            .padding(horizontal = 10.dp, vertical = 1.dp),
-                    )
-                }
-                Text("${Money.formatRp(line.unitPrice)} / item", fontSize = 12.5.sp, color = BnbColors.Muted, modifier = Modifier.padding(top = 3.dp))
-            }
-            Text(Money.formatRp(line.subtotal), fontWeight = FontWeight.Bold, color = BnbColors.Olive, textAlign = TextAlign.End)
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            QtyStepper(line, onInc, onDec)
-            Text(
-                "Hapus",
-                fontSize = 13.sp, fontWeight = FontWeight.Medium, color = ErrorRed,
-                modifier = Modifier
-                    .defaultMinSize(minHeight = 44.dp)
-                    .clickable(role = Role.Button, onClickLabel = "Hapus ${line.name}") { onRemove(line.key) }
-                    .padding(horizontal = 6.dp, vertical = 12.dp),
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .shadow(2.dp, shape, clip = false, ambientColor = Color(0x1A2D2D2D), spotColor = Color(0x1A2D2D2D))
+            .background(BnbColors.White.copy(alpha = 0.95f), shape)
+            .border(1.dp, BnbColors.Line.copy(alpha = 0.7f), shape)
+            .padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            Modifier
+                .size(84.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFFF6EAD2), Color(0xFFE7D3AE)))),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                BnbIcons.forCategory(line.product.category, line.product.category, false),
+                contentDescription = null,
+                tint = BnbColors.Brown.copy(alpha = 0.5f),
+                modifier = Modifier.size(34.dp),
             )
+        }
+        Column(Modifier.weight(1f).heightIn(min = 84.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        line.name,
+                        fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 19.sp, color = BnbColors.Dark,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                    if (line.variantLabel.isNotEmpty()) {
+                        Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(BnbIcons.Star, contentDescription = null, tint = BnbColors.Orange, modifier = Modifier.size(11.dp))
+                            Text(line.variantLabel, fontSize = 12.sp, color = BnbColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                Box(
+                    Modifier
+                        .size(32.dp)
+                        .clickable(role = Role.Button, onClickLabel = "Hapus ${line.name}") { onRemove(line.key) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(BnbIcons.Trash, contentDescription = null, tint = BnbColors.Muted, modifier = Modifier.size(18.dp))
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                Column {
+                    Text(
+                        Money.formatRp(line.subtotal),
+                        fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = BnbColors.OliveDeep, maxLines = 1,
+                    )
+                    if (line.qty > 1) {
+                        Text("${Money.formatRp(line.unitPrice)} / item", fontSize = 11.5.sp, color = BnbColors.Muted, maxLines = 1)
+                    }
+                }
+                QtyStepper(line, onInc, onDec)
+            }
         }
     }
 }
@@ -356,29 +454,28 @@ private fun QtyStepper(line: CartLine, onInc: (String) -> Unit, onDec: (String) 
     val pill = RoundedCornerShape(999.dp)
     Row(
         Modifier
-            .background(BnbColors.White, pill)
-            .border(1.5.dp, BnbColors.Line, pill)
-            .padding(3.dp)
+            .background(BnbColors.Cream, pill)
+            .border(1.dp, BnbColors.Line, pill)
+            .padding(2.dp)
             .semantics { contentDescription = "Jumlah ${line.name}" },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        StepperButton("\u2212", "Kurangi") { onDec(line.key) }
-        Text(line.qty.toString(), fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.width(28.dp))
-        StepperButton("+", "Tambah") { onInc(line.key) }
+        StepperButton(BnbIcons.Minus, "Kurangi") { onDec(line.key) }
+        Text(line.qty.toString(), fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.width(30.dp))
+        StepperButton(BnbIcons.Plus, "Tambah") { onInc(line.key) }
     }
 }
 
 @Composable
-private fun StepperButton(symbol: String, description: String, onClick: () -> Unit) {
+private fun StepperButton(icon: ImageVector, description: String, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(36.dp)
-            .background(BnbColors.Cream, CircleShape)
+            .size(34.dp)
+            .clip(CircleShape)
             .clickable(role = Role.Button, onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(symbol, fontSize = 20.sp, color = BnbColors.Dark)
+        Icon(icon, contentDescription = null, tint = BnbColors.OliveDeep, modifier = Modifier.size(17.dp))
     }
 }
 
@@ -392,25 +489,25 @@ private fun CheckoutSkeleton() {
             repeat(2) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Skel(height = 13.dp, widthFraction = 0.34f, radius = 6.dp)
-                    Skel(height = 50.dp, radius = 12.dp)
+                    Skel(height = 60.dp, radius = 18.dp)
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Skel(height = 13.dp, widthFraction = 0.34f, radius = 6.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Skel(Modifier.weight(1f), height = 48.dp, radius = 12.dp)
-                    Skel(Modifier.weight(1f), height = 48.dp, radius = 12.dp)
+                    Skel(Modifier.weight(1f), height = 52.dp, radius = 18.dp)
+                    Skel(Modifier.weight(1f), height = 52.dp, radius = 18.dp)
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Skel(height = 13.dp, widthFraction = 0.34f, radius = 6.dp)
-                Skel(height = 76.dp, radius = 12.dp)
+                Skel(height = 76.dp, radius = 18.dp)
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Skel(height = 13.dp, widthFraction = 0.34f, radius = 6.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Skel(Modifier.weight(1f), height = 48.dp, radius = 12.dp)
-                    Skel(Modifier.weight(1f), height = 48.dp, radius = 12.dp)
+                    Skel(Modifier.weight(1f), height = 52.dp, radius = 18.dp)
+                    Skel(Modifier.weight(1f), height = 52.dp, radius = 18.dp)
                 }
             }
             repeat(3) { Skel(height = 13.dp, radius = 6.dp) }
@@ -419,24 +516,33 @@ private fun CheckoutSkeleton() {
 }
 
 @Composable
-private fun TotalRow(label: String, total: Long) {
+private fun TotalRow(label: String, total: Long, strong: Boolean = false) {
     Row(
         Modifier.fillMaxWidth().padding(bottom = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom,
     ) {
-        Text(label, fontSize = 14.sp, color = BnbColors.Muted, modifier = Modifier.weight(1f))
-        Text(Money.formatRp(total), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark)
+        Text(
+            label, fontSize = if (strong) 15.sp else 14.sp,
+            fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (strong) BnbColors.Dark else BnbColors.Muted, modifier = Modifier.weight(1f),
+        )
+        Text(Money.formatRp(total), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = if (strong) BnbColors.OliveDeep else BnbColors.Dark)
     }
 }
 
 /** Kaki tetap: garis tipis di atas, isi di tengah (maks 520dp), lalu ruang untuk tab bar melayang. */
 @Composable
 private fun FooterBox(bottomSpace: Dp, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().background(BnbColors.Cream)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(BnbColors.Line))
+    val top = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .shadow(8.dp, top, clip = false, ambientColor = Color(0x1F2D2D2D), spotColor = Color(0x1F2D2D2D))
+            .background(BnbColors.White, top),
+    ) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.wrapWidth(520.dp).padding(top = 12.dp), content = content)
+            Column(Modifier.wrapWidth(520.dp).padding(top = 16.dp), content = content)
         }
         Spacer(Modifier.height(if (bottomSpace > 0.dp) bottomSpace else 12.dp))
     }

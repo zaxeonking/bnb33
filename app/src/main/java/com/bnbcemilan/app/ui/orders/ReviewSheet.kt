@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bnbcemilan.app.ui.components.StarIcon
 import com.bnbcemilan.app.data.api.ApiErrors
 import com.bnbcemilan.app.data.api.ApiException
 import com.bnbcemilan.app.data.api.OrderReview
@@ -272,11 +273,7 @@ private fun StarPicker(value: Int, onChange: (Int) -> Unit) {
                     .clickable(role = Role.RadioButton) { onChange(i) },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    if (i <= value) "\u2605" else "\u2606",
-                    fontSize = 32.sp,
-                    color = if (i <= value) BnbColors.Orange else BnbColors.Muted.copy(alpha = 0.6f),
-                )
+                StarIcon(filled = i <= value, size = 32.dp)
             }
         }
     }

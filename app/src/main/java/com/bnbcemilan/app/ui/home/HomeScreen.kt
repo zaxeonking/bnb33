@@ -18,6 +18,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -96,13 +98,13 @@ import com.bnbcemilan.app.data.repo.CatalogStatus
 import com.bnbcemilan.app.domain.MenuRules
 import com.bnbcemilan.app.domain.MenuSection
 import com.bnbcemilan.app.domain.MenuView
-import com.bnbcemilan.app.domain.VariantPick
 import com.bnbcemilan.app.domain.model.Category
 import com.bnbcemilan.app.ui.components.ErrorState
 import com.bnbcemilan.app.ui.components.LoadingState
 import com.bnbcemilan.app.ui.menu.ProductCard
 import com.bnbcemilan.app.ui.menu.ProductSheet
-import com.bnbcemilan.app.ui.menu.VariantSheet
+import com.bnbcemilan.app.ui.menu.addMany
+import com.bnbcemilan.app.ui.menu.addedToast
 import kotlinx.coroutines.launch
 
 /** Tiga panel di Beranda (satu tampil sekali waktu). Nama dipakai untuk menyimpan state. */
@@ -140,12 +142,17 @@ fun HomeScreen(
     LaunchedEffect(safeCategory) { if (category != safeCategory) category = safeCategory }
 
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
-    var variantId by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
 
-    val view = remember(state.products, state.categories, safeCategory, query, state.bestSellerFill) {
-        MenuRules.view(state.products, state.categories, safeCategory, query, state.bestSellerFill)
+    // Tanpa pilihan & tanpa pencarian: tampilkan Best Seller dulu (seperti desain), bila datanya siap.
+    val shownCategory = if (safeCategory == MenuRules.ALL_CAT && query.isBlank() && state.bestSellerReady) MenuRules.BS_CAT else safeCategory
+    val view = remember(state.products, state.categories, shownCategory, query, state.bestSellerFill) {
+        MenuRules.view(state.products, state.categories, shownCategory, query, state.bestSellerFill)
     }
+
+    // Favorit (hati) disimpan sebagai teks "id\nid" agar aman di rememberSaveable. Belum permanen.
+    var favText by rememberSaveable { mutableStateOf("") }
+    val favorites = remember(favText) { favText.split('\n').filter { it.isNotEmpty() }.toSet() }
 
     fun handleAdd(productId: String) {
         val p = catalog.product(productId) ?: return
@@ -154,15 +161,7 @@ fun HomeScreen(
             showToast("$name belum tersedia")
             return
         }
-        if (p.variantGroups.isNotEmpty()) {
-            detailId = null
-            variantId = p.id
-            return
-        }
-        detailId = null
-        scope.launch {
-            showToast(if (addToCart(p.id, null)) "$name ditambahkan ✓" else "Keranjang sudah penuh")
-        }
+        detailId = p.id
     }
 
     // Dari panel, Kembali menutup panel lebih dulu (kembali ke tiga tombol).
@@ -195,6 +194,10 @@ fun HomeScreen(
                         onOpenMenu = onOpenMenu,
                         onOpenProduct = { detailId = it },
                         onAdd = { handleAdd(it) },
+                        favorites = favorites,
+                        onToggleFav = { id ->
+                            favText = (if (id in favorites) favorites - id else favorites + id).joinToString("\n")
+                        },
                     )
                     Hub(onOpen = { panelName = it.name })
                 } else {
@@ -218,39 +221,22 @@ fun HomeScreen(
         } else {
             ProductSheet(
                 product = p,
-                loadReviews = loadReviews,
-                onAdd = { handleAdd(p.id) },
-                onDismiss = { detailId = null },
-            )
-        }
-    }
-
-    variantId?.let { id ->
-        val p = catalog.product(id)
-        if (p == null || p.isSold || p.variantGroups.isEmpty()) {
-            LaunchedEffect(id) { variantId = null }
-        } else {
-            VariantSheet(
-                product = p,
                 catalog = catalog,
-                onConfirm = { optionId ->
+                loadReviews = loadReviews,
+                onConfirm = { optionId, qty ->
                     scope.launch {
-                        val ok = addToCart(p.id, optionId)
-                        variantId = null
-                        showToast(if (ok) VariantPick.addedText(catalog, p, optionId) else "Keranjang sudah penuh")
+                        val added = addMany(qty, p.id, optionId, addToCart)
+                        detailId = null
+                        showToast(if (added > 0) addedToast(catalog, p, optionId, added) else "Keranjang sudah penuh")
                     }
                 },
-                onDismiss = { variantId = null },
+                onDismiss = { detailId = null },
             )
         }
     }
 }
 
 // ------------------------------------------------------------------ Menu di beranda
-
-private const val HOME_MAX_ITEMS = 4
-private val HomeCardWidth = 172.dp
-private val HomeCardHeight = 226.dp
 
 @Composable
 private fun HomeMenu(
@@ -264,24 +250,23 @@ private fun HomeMenu(
     onOpenMenu: () -> Unit,
     onOpenProduct: (String) -> Unit,
     onAdd: (String) -> Unit,
+    favorites: Set<String>,
+    onToggleFav: (String) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().widthIn(max = 1200.dp).padding(top = 4.dp)) {
         HomeSearch(
             value = query,
             onChange = onQuery,
+            onFilter = onOpenMenu,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-        )
-        HomeChips(
-            categories = state.categories,
-            bestSellerReady = state.bestSellerReady,
-            selected = selected,
-            onSelect = onSelect,
-            onOpenMenu = onOpenMenu,
         )
         HomeBanner(
             onOrder = onOpenMenu,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
         )
+        if (state.categories.isNotEmpty()) {
+            HomeFavorites(state.categories, selected, onSelect, onOpenMenu)
+        }
         when {
             state.products.isEmpty() && state.status == CatalogStatus.ERROR -> ErrorState(
                 message = state.error ?: "Periksa koneksi internet lalu coba lagi.",
@@ -301,28 +286,30 @@ private fun HomeMenu(
             }
             view is MenuView.Sections -> view.sections.forEach { section ->
                 if (section.products.isNotEmpty()) {
-                    HomeSection(section, if (query.isBlank()) HOME_MAX_ITEMS else Int.MAX_VALUE, onOpenMenu, onOpenProduct, onAdd)
+                    HomeProductSection(section, favorites, onToggleFav, onOpenProduct, onAdd)
                 }
             }
         }
     }
 }
 
+/** Kolom cari berbentuk pil: ikon kaca pembesar di kiri, tombol filter (garis geser) di kanan. */
 @Composable
-private fun HomeSearch(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun HomeSearch(value: String, onChange: (String) -> Unit, onFilter: () -> Unit, modifier: Modifier = Modifier) {
     val focus = LocalFocusManager.current
     val shape = RoundedCornerShape(999.dp)
     Row(
         modifier
             .fillMaxWidth()
-            .height(50.dp)
-            .background(BnbColors.White, shape)
-            .border(1.5.dp, BnbColors.Line, shape)
-            .padding(start = 16.dp, end = 6.dp),
+            .height(52.dp)
+            .shadow(3.dp, shape, ambientColor = Color(0x1A2D2D2D), spotColor = Color(0x1A2D2D2D))
+            .background(BnbColors.White.copy(alpha = 0.92f), shape)
+            .border(1.dp, BnbColors.Line, shape)
+            .padding(start = 18.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(BnbIcons.Search, contentDescription = null, tint = BnbColors.Muted, modifier = Modifier.size(20.dp))
+        Icon(BnbIcons.Search, contentDescription = null, tint = BnbColors.Dark, modifier = Modifier.size(20.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty()) Text("Cari makanan favoritmu...", fontSize = 15.sp, color = BnbColors.Muted, maxLines = 1)
             BasicTextField(
@@ -336,132 +323,159 @@ private fun HomeSearch(value: String, onChange: (String) -> Unit, modifier: Modi
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Cari makanan" },
             )
         }
-        if (value.isNotEmpty()) {
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button) { onChange("") }
-                    .semantics { contentDescription = "Hapus pencarian" },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(BnbIcons.Close, contentDescription = null, tint = BnbColors.Muted, modifier = Modifier.size(18.dp))
-            }
+        val clearing = value.isNotEmpty()
+        Box(
+            Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .clickable(role = Role.Button) { if (clearing) onChange("") else onFilter() }
+                .semantics { contentDescription = if (clearing) "Hapus pencarian" else "Buka semua menu" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (clearing) BnbIcons.Close else BnbIcons.Filter,
+                contentDescription = null,
+                tint = BnbColors.Dark,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
 
+/** "Menu Favorit": judul + Lihat Semua, lalu baris kategori berbentuk lingkaran (ikon garis, tanpa emoji). */
 @Composable
-private fun HomeChips(
+private fun HomeFavorites(
     categories: List<Category>,
-    bestSellerReady: Boolean,
     selected: String,
     onSelect: (String) -> Unit,
     onOpenMenu: () -> Unit,
 ) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        item(key = MenuRules.ALL_CAT) {
-            HomeChip("Semua", active = selected == MenuRules.ALL_CAT, onClick = { onSelect(MenuRules.ALL_CAT) })
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(BnbIcons.Flame, contentDescription = null, tint = BnbColors.Orange, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "Menu Favorit",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = BnbColors.Dark,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            Row(
+                Modifier
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable(role = Role.Button, onClick = onOpenMenu)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text("Lihat Semua", fontSize = 13.sp, color = BnbColors.Dark)
+                Icon(BnbIcons.Chevron, contentDescription = null, tint = BnbColors.Dark, modifier = Modifier.size(13.dp))
+            }
         }
-        if (bestSellerReady) {
-            item(key = MenuRules.BS_CAT) {
-                HomeChip(
-                    "Best Seller",
-                    active = selected == MenuRules.BS_CAT,
-                    icon = BnbIcons.Flame,
-                    onClick = { onSelect(MenuRules.BS_CAT) },
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(categories, key = { it.id }) { c ->
+                val active = selected == c.id
+                FavoriteChip(
+                    label = c.name,
+                    icon = BnbIcons.forCategory(c.id, c.name),
+                    active = active,
+                    // Ketuk lagi pada yang aktif = kembali ke tampilan awal.
+                    onClick = { onSelect(if (active) MenuRules.ALL_CAT else c.id) },
                 )
             }
         }
-        items(categories, key = { it.id }) { c ->
-            HomeChip(c.name, active = selected == c.id, onClick = { onSelect(c.id) })
-        }
-        item(key = "open-menu") {
-            // Hanya ikon, tanpa teks: langsung ke tab Menu.
-            val shape = CircleShape
-            Box(
-                Modifier
-                    .size(42.dp)
-                    .background(BnbColors.White, shape)
-                    .border(1.5.dp, BnbColors.Line, shape)
-                    .clickable(role = Role.Button, onClick = onOpenMenu)
-                    .semantics { contentDescription = "Buka semua menu" },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(BnbIcons.Grid, contentDescription = null, tint = BnbColors.OliveDeep, modifier = Modifier.size(20.dp))
-            }
-        }
     }
 }
 
 @Composable
-private fun HomeChip(label: String, active: Boolean, onClick: () -> Unit, icon: ImageVector? = null) {
-    val shape = RoundedCornerShape(999.dp)
-    val bg = if (active) BnbColors.OliveDeep else BnbColors.White
-    val fg = if (active) BnbColors.White else BnbColors.Dark
-    Row(
+private fun FavoriteChip(label: String, icon: ImageVector, active: Boolean, onClick: () -> Unit) {
+    Column(
         Modifier
-            .defaultMinSize(minHeight = 42.dp)
-            .background(bg, shape)
-            .border(1.5.dp, if (active) BnbColors.OliveDeep else BnbColors.Line, shape)
+            .width(76.dp)
+            .clip(RoundedCornerShape(20.dp))
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics { selected = active }
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, tint = if (active) BnbColors.White else BnbColors.Orange, modifier = Modifier.size(16.dp))
+        Box(
+            Modifier
+                .size(62.dp)
+                .background(if (active) BnbColors.OliveDeep else Color(0xFFF1E8D6), CircleShape)
+                .border(1.dp, if (active) BnbColors.OliveDeep else BnbColors.Line, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = if (active) BnbColors.White else BnbColors.Brown, modifier = Modifier.size(28.dp))
         }
-        Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(
+            label,
+            fontSize = 12.sp,
+            lineHeight = 14.sp,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+            color = if (active) BnbColors.OliveDeep else BnbColors.Dark,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+        )
     }
 }
 
-/** Satu kategori: judul + baris geser (maks. 4 menu) + tombol bulat ">" di ujung kanan. */
+/** Satu bagian (Best Seller atau kategori): judul + kisi 2 kolom kartu produk. */
 @Composable
-private fun HomeSection(
+private fun HomeProductSection(
     section: MenuSection,
-    maxItems: Int,
-    onOpenMenu: () -> Unit,
+    favorites: Set<String>,
+    onToggleFav: (String) -> Unit,
     onOpenProduct: (String) -> Unit,
     onAdd: (String) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
-        Text(
-            section.title,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = BnbColors.Dark,
-            modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp).semantics { heading() },
-        )
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+        Row(
+            Modifier.padding(horizontal = 16.dp).semantics { heading() },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(section.products.take(maxItems), key = { it.id }) { p ->
-                ProductCard(
-                    product = p,
-                    onOpen = { onOpenProduct(p.id) },
-                    onAdd = { onAdd(p.id) },
-                    modifier = Modifier.width(HomeCardWidth).height(HomeCardHeight),
-                )
-            }
-            item(key = "more:${section.id}") {
-                Box(Modifier.height(HomeCardHeight).padding(end = 4.dp), contentAlignment = Alignment.Center) {
-                    Box(
-                        Modifier
-                            .size(48.dp)
-                            .background(BnbColors.Orange, CircleShape)
-                            .clickable(role = Role.Button, onClick = onOpenMenu)
-                            .semantics { contentDescription = "Lihat semua ${section.title}" },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(BnbIcons.Chevron, contentDescription = null, tint = BnbColors.White, modifier = Modifier.size(22.dp))
+            Icon(
+                if (section.isBestSeller) BnbIcons.Crown else BnbIcons.forCategory(section.id, section.title),
+                contentDescription = null,
+                tint = if (section.isBestSeller) BnbColors.Orange else BnbColors.OliveDeep,
+                modifier = Modifier.size(24.dp),
+            )
+            Text(section.title, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark)
+        }
+        section.subtitle?.let {
+            Text(it, fontSize = 12.sp, color = BnbColors.Muted, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp))
+        }
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val icon = BnbIcons.forCategory(section.id, section.title)
+            section.products.chunked(2).forEach { pair ->
+                Row(
+                    Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    pair.forEach { p ->
+                        HomeProductCard(
+                            product = p,
+                            placeholderIcon = if (section.isBestSeller) BnbIcons.forCategory(p.category, p.category) else icon,
+                            favorite = p.id in favorites,
+                            onToggleFav = { onToggleFav(p.id) },
+                            onOpen = { onOpenProduct(p.id) },
+                            onAdd = { onAdd(p.id) },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
                     }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -529,7 +543,7 @@ private fun HubButton(item: HubItem, onClick: () -> Unit, modifier: Modifier = M
             Text(item.title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BnbColors.Dark)
             Text(item.subtitle, fontSize = 13.sp, color = BnbColors.Muted)
         }
-        Text("›", fontSize = 28.sp, color = BnbColors.Orange, modifier = Modifier.padding(bottom = 3.dp))
+        Icon(BnbIcons.Chevron, contentDescription = null, tint = BnbColors.Orange, modifier = Modifier.size(20.dp))
     }
 }
 

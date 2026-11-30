@@ -420,7 +420,7 @@ class CheckoutState(
         scope.launch {
             try {
                 proof = ProofImage.prepare(appContext, uri, Checkout.SHRUNK_PROOF_BYTES)
-                toast("Bukti dikecilkan. Tekan PESAN SEKARANG sekali lagi.", 4500L)
+                toast("Bukti dikecilkan. Tekan Pesan Sekarang sekali lagi.", 4500L)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {

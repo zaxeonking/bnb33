@@ -39,6 +39,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bnbcemilan.app.ui.icons.BnbIcons
+import androidx.compose.material3.Icon
 import com.bnbcemilan.app.core.Money
 import com.bnbcemilan.app.core.TimeText
 import com.bnbcemilan.app.data.api.OrderReview
@@ -147,12 +149,17 @@ private fun OrdersHeader(syncing: Boolean, showRefresh: Boolean, onRefresh: () -
                     .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    if (syncing) "Memperbarui…" else "\u21BB Perbarui",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    color = if (syncing) BnbColors.Muted else BnbColors.Orange,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!syncing) {
+                        Icon(BnbIcons.Refresh, contentDescription = null, tint = BnbColors.Orange, modifier = Modifier.size(16.dp))
+                    }
+                    Text(
+                        if (syncing) "Memperbarui…" else "Perbarui",
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        color = if (syncing) BnbColors.Muted else BnbColors.Orange,
+                    )
+                }
             }
         }
     }
@@ -165,7 +172,7 @@ private fun EmptyOrders(onGoMenu: () -> Unit, modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("\uD83E\uDDFE", fontSize = 44.sp)
+        Icon(BnbIcons.Orders, contentDescription = null, tint = BnbColors.Muted, modifier = Modifier.size(44.dp))
         Text("Belum ada pesanan", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = BnbColors.OliveDeep)
         Text(
             "Pesanan yang kamu buat akan muncul di sini, lengkap dengan status terbarunya.",
@@ -266,7 +273,7 @@ private fun StageChip(order: StoredOrder) {
     )
 }
 
-/** Stepper 4 tahap: garis penghubung + titik (✓ untuk yang terlewati, oranye untuk yang sedang berjalan). */
+/** Stepper 4 tahap: garis penghubung + titik (centang untuk yang terlewati, oranye untuk yang sedang berjalan). */
 @Composable
 private fun Stepper(stage: Stage, pickup: String?) {
     val labels = OrderView.stepLabels(pickup)
@@ -303,7 +310,7 @@ private fun Stepper(stage: Stage, pickup: String?) {
                         contentAlignment = Alignment.Center,
                     ) {
                         if (done) {
-                            Text("\u2713", color = BnbColors.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Icon(BnbIcons.Check, contentDescription = null, tint = BnbColors.White, modifier = Modifier.size(13.dp))
                         } else if (i == current) {
                             Box(Modifier.size(8.dp).background(BnbColors.White, CircleShape))
                         }

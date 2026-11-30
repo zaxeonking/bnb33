@@ -16,6 +16,6 @@ class GreetingTest {
     }
 
     @Test fun teksLengkap() {
-        assertEquals("Selamat pagi, Sobat Cemilan! \uD83D\uDC4B", Greeting.text(8))
+        assertEquals("Selamat pagi, Sobat Cemilan!", Greeting.text(8))
     }
 }

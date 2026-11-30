@@ -1,5 +1,11 @@
 package com.bnbcemilan.app.ui.cart
 
+import androidx.compose.foundation.layout.Box
+import com.bnbcemilan.app.ui.icons.BnbIcons
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,7 +49,9 @@ internal fun SuccessView(
             Modifier.wrapWidth(520.dp).padding(vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("\uD83C\uDF89", fontSize = 56.sp)
+            Box(Modifier.size(72.dp).background(BnbColors.OliveDeep, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(BnbIcons.Check, contentDescription = null, tint = BnbColors.White, modifier = Modifier.size(38.dp))
+            }
             Text(
                 "Terima kasih, ${info.name}!",
                 fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.OliveDeep,

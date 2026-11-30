@@ -1,5 +1,10 @@
 package com.bnbcemilan.app.ui.components
 
+import com.bnbcemilan.app.ui.icons.BnbIcons
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +38,7 @@ fun BnbButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     color: androidx.compose.ui.graphics.Color = BnbColors.Orange,
+    trailingIcon: ImageVector? = null,
 ) {
     Box(
         modifier = modifier
@@ -43,7 +49,12 @@ fun BnbButton(
             .padding(horizontal = 22.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = BnbColors.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(text, color = BnbColors.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center)
+            if (trailingIcon != null) {
+                Icon(trailingIcon, contentDescription = null, tint = BnbColors.White, modifier = Modifier.size(18.dp))
+            }
+        }
     }
 }
 
@@ -68,7 +79,7 @@ fun ErrorState(message: String, onRetry: () -> Unit, modifier: Modifier = Modifi
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("\uD83D\uDCE1", fontSize = 40.sp)
+        Icon(BnbIcons.Offline, contentDescription = null, tint = BnbColors.Brown.copy(alpha = 0.7f), modifier = Modifier.size(44.dp))
         Text("Belum bisa terhubung", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = BnbColors.OliveDeep, textAlign = TextAlign.Center)
         Text(message, color = BnbColors.Muted, fontSize = 14.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))

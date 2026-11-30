@@ -150,12 +150,14 @@ fun AppRoot(container: AppContainer) {
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
     ) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            AppHeader(
-                isHome = tab == AppTab.HOME,
-                greeting = greeting,
-                unreadCount = unread,
-                onBellClick = { showNotif = true },
-            )
+            // Menu punya bilah judul sendiri (panah kembali, "Menu", cari).
+            if (tab != AppTab.MENU) {
+                AppHeader(
+                    greeting = greeting,
+                    unreadCount = unread,
+                    onBellClick = { showNotif = true },
+                )
+            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 // Tiap tab menyimpan state-nya sendiri (scroll, panel terbuka) saat berpindah.
                 stateHolder.SaveableStateProvider(tab.name) {
@@ -179,6 +181,7 @@ fun AppRoot(container: AppContainer) {
                             },
                             loadReviews = { id -> container.api.getReviewsByProduct(id) },
                             showToast = { toast.show(it) },
+                            onBack = { tab = AppTab.HOME },
                             bottomSpace = bottomSpace,
                         )
                         AppTab.CART -> CartScreen(
@@ -188,6 +191,7 @@ fun AppRoot(container: AppContainer) {
                             onInc = { key -> scope.launch { container.cartStore.inc(key) } },
                             onDec = { key -> scope.launch { container.cartStore.dec(key) } },
                             onRemove = { key -> scope.launch { container.cartStore.remove(key) } },
+                            onClear = { scope.launch { container.cartStore.clear() } },
                             onRetryCatalog = { scope.launch { container.catalogRepo.refresh() } },
                             onGoMenu = { tab = AppTab.MENU },
                             bottomSpace = bottomSpace,

@@ -10,9 +10,9 @@ import org.junit.Test
 
 class MenuRulesTest {
     private val cats = listOf(
-        Category("serundeng", "Serundeng", "🍚", "#556B2F"),
-        Category("bakar", "Bakar-bakaran", "🔥", "#D97706"),
-        Category("camilan", "Camilan", "🍟", "#D97706"),
+        Category("serundeng", "Serundeng", "#556B2F"),
+        Category("bakar", "Bakar-bakaran", "#D97706"),
+        Category("camilan", "Camilan", "#D97706"),
     )
     private val a = Product(id = "a", name = "Ayam Serundeng", desc = "Gurih manis", category = "serundeng", price = 10_000, bestSeller = 2)
     private val b = Product(id = "b", name = "Sate Bakar", desc = "Pedas", category = "bakar", price = 12_000, bestSeller = 1)
@@ -64,17 +64,17 @@ class MenuRulesTest {
     @Test fun view_search_notFound_inCategory() {
         val v = MenuRules.view(all, cats, "bakar", " xyz ", false) as MenuView.Empty
         assertEquals("Produk tidak ditemukan", v.title)
-        assertEquals("Tidak ada menu untuk “xyz” di kategori Bakar-bakaran. Coba kata lain atau pilih Semua Menu.", v.text)
+        assertEquals("Tidak ada menu untuk “xyz” di kategori Bakar-bakaran. Coba kata lain.", v.text)
     }
 
     @Test fun view_search_notFound_all() {
         val v = MenuRules.view(all, cats, MenuRules.ALL_CAT, "xyz", false) as MenuView.Empty
-        assertEquals("Tidak ada menu untuk “xyz”. Coba kata lain atau pilih Semua Menu.", v.text)
+        assertEquals("Tidak ada menu untuk “xyz”. Coba kata lain.", v.text)
     }
 
     @Test fun view_emptyCategory_comingSoon() {
         val v = MenuRules.view(all, cats, "camilan", "", false) as MenuView.Empty
-        assertEquals("🍟", v.icon)
+        assertEquals(EmptyIcon.MENU, v.icon)
         assertEquals("Menu Camilan segera hadir", v.title)
     }
 
@@ -102,7 +102,7 @@ class MenuRulesTest {
 
     @Test fun view_bestSeller_searchMiss() {
         val v = MenuRules.view(all, cats, MenuRules.BS_CAT, "kopi", false) as MenuView.Empty
-        assertEquals("Tidak ada Best Seller untuk “kopi”. Coba kata lain atau pilih Semua Menu.", v.text)
+        assertEquals("Tidak ada Best Seller untuk “kopi”. Coba kata lain.", v.text)
     }
 
     @Test fun parseColor_variants() {
@@ -127,10 +127,10 @@ class MenuRulesTest {
         assertTrue(MenuRules.hasRating(a.copy(ratingAvg = 4.0, ratingCount = 2)))
     }
 
-    @Test fun stars_clamped() {
-        assertEquals("★★★☆☆", MenuRules.stars(3))
-        assertEquals("☆☆☆☆☆", MenuRules.stars(-1))
-        assertEquals("★★★★★", MenuRules.stars(9))
+    @Test fun starCount_clamped() {
+        assertEquals(3, MenuRules.starCount(3))
+        assertEquals(0, MenuRules.starCount(-1))
+        assertEquals(5, MenuRules.starCount(9))
     }
 }
 

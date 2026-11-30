@@ -1,5 +1,10 @@
 package com.bnbcemilan.app.ui.cart
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -26,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -44,11 +51,11 @@ import com.bnbcemilan.app.ui.theme.BnbColors
 /** Merah galat (sama dengan #B3261E di web). */
 internal val ErrorRed = Color(0xFFB3261E)
 
-private val FieldShape = RoundedCornerShape(12.dp)
+private val FieldShape = RoundedCornerShape(18.dp)
 
 internal fun fieldBorder(isError: Boolean, active: Boolean): Color = when {
     isError -> ErrorRed
-    active -> BnbColors.Orange
+    active -> BnbColors.Olive
     else -> BnbColors.Line
 }
 
@@ -83,6 +90,8 @@ internal fun BnbTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     focusRequester: FocusRequester? = null,
     onFocusChange: (Boolean) -> Unit = {},
+    label: String? = null,
+    leadingIcon: ImageVector? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val base = if (focusRequester != null) modifier.focusRequester(focusRequester) else modifier
@@ -96,28 +105,98 @@ internal fun BnbTextField(
                 onFocusChange(it.isFocused)
             },
         textStyle = TextStyle(color = BnbColors.Dark, fontSize = 15.sp, lineHeight = 21.sp),
-        cursorBrush = SolidColor(BnbColors.Orange),
+        cursorBrush = SolidColor(BnbColors.Olive),
         singleLine = singleLine,
         minLines = minLines,
         maxLines = maxLines,
         keyboardOptions = keyboardOptions,
         decorationBox = { inner ->
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 50.dp)
-                    .background(BnbColors.White, FieldShape)
-                    .border(1.5.dp, fieldBorder(isError, focused), FieldShape)
-                    .padding(horizontal = 14.dp, vertical = 13.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (value.isEmpty()) {
-                    Text(placeholder, color = BnbColors.Muted.copy(alpha = 0.7f), fontSize = 15.sp)
+            FieldFrame(isError = isError, active = focused, label = label, leadingIcon = leadingIcon, minHeight = if (label != null) 60.dp else 52.dp) {
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) {
+                        Text(placeholder, color = BnbColors.Muted.copy(alpha = 0.7f), fontSize = 15.sp)
+                    }
+                    inner()
                 }
-                inner()
             }
         },
     )
+}
+
+/** Bingkai kolom bergaya kartu: ikon garis di kiri, label kecil di atas isi, opsional ikon di kanan. */
+@Composable
+internal fun FieldFrame(
+    isError: Boolean,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    leadingIcon: ImageVector? = null,
+    trailingIcon: ImageVector? = null,
+    minHeight: Dp = 60.dp,
+    content: @Composable () -> Unit,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = minHeight)
+            .shadow(1.dp, FieldShape, clip = false, ambientColor = Color(0x142D2D2D), spotColor = Color(0x142D2D2D))
+            .background(BnbColors.White, FieldShape)
+            .border(if (isError || active) 1.5.dp else 1.dp, fieldBorder(isError, active), FieldShape)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        if (leadingIcon != null) {
+            Icon(leadingIcon, contentDescription = null, tint = BnbColors.OliveDeep, modifier = Modifier.size(24.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            if (label != null) {
+                Text(label, fontSize = 11.5.sp, color = BnbColors.Muted, modifier = Modifier.padding(bottom = 1.dp))
+            }
+            content()
+        }
+        if (trailingIcon != null) {
+            Icon(trailingIcon, contentDescription = null, tint = BnbColors.Dark, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+/** Judul bagian (tebal, 17sp) seperti "Informasi Pemesan". */
+@Composable
+internal fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark,
+        modifier = modifier.padding(bottom = 10.dp),
+    )
+}
+
+/** Tombol utama hijau zaitun (gradasi tipis, sudut bulat, bayangan lembut), ikon garis opsional di kiri. */
+@Composable
+internal fun OliveButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leadingIcon: ImageVector? = null,
+) {
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        modifier = modifier
+            .defaultMinSize(minHeight = 54.dp)
+            .alpha(if (enabled) 1f else 0.6f)
+            .shadow(5.dp, shape, clip = false, ambientColor = Color(0x40435524), spotColor = Color(0x40435524))
+            .background(Brush.verticalGradient(listOf(BnbColors.Olive, BnbColors.OliveDeep)), shape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (leadingIcon != null) {
+                Icon(leadingIcon, contentDescription = null, tint = BnbColors.White, modifier = Modifier.size(20.dp))
+            }
+            Text(text, color = BnbColors.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center)
+        }
+    }
 }
 
 /** Pilihan 2 kolom bergaya `.seg .opt` (terpilih: garis & latar oranye muda). */
@@ -127,17 +206,23 @@ internal fun SegOption(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
 ) {
     Box(
         modifier = modifier
-            .defaultMinSize(minHeight = 48.dp)
-            .background(if (selected) Color(0xFFFFF8EC) else BnbColors.White, FieldShape)
-            .border(1.5.dp, if (selected) BnbColors.Orange else BnbColors.Line, FieldShape)
+            .defaultMinSize(minHeight = 52.dp)
+            .background(if (selected) Color(0xFFE9F0D8) else BnbColors.White, FieldShape)
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) BnbColors.Olive else BnbColors.Line, FieldShape)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = BnbColors.Dark, textAlign = TextAlign.Center)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = if (selected) BnbColors.OliveDeep else BnbColors.Muted, modifier = Modifier.size(22.dp))
+            }
+            Text(label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = if (selected) BnbColors.OliveDeep else BnbColors.Dark, textAlign = TextAlign.Center)
+        }
     }
 }
 
@@ -148,6 +233,7 @@ internal fun GhostButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    icon: ImageVector? = null,
 ) {
     Box(
         modifier = modifier
@@ -159,7 +245,12 @@ internal fun GhostButton(
             .padding(horizontal = 22.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = BnbColors.Dark, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = BnbColors.Dark, modifier = Modifier.size(18.dp))
+            }
+            Text(text, color = BnbColors.Dark, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center)
+        }
     }
 }
 
@@ -194,8 +285,8 @@ internal fun SummaryCard(modifier: Modifier = Modifier, content: @Composable () 
     Column(
         modifier
             .fillMaxWidth()
-            .background(BnbColors.White, RoundedCornerShape(14.dp))
-            .border(1.dp, BnbColors.Line, RoundedCornerShape(14.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .background(BnbColors.White, RoundedCornerShape(18.dp))
+            .border(1.dp, BnbColors.Line, RoundedCornerShape(18.dp))
+            .padding(horizontal = 16.dp, vertical = 14.dp),
     ) { content() }
 }

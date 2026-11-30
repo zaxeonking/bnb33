@@ -9,5 +9,5 @@ object Greeting {
         else -> "malam"
     }
 
-    fun text(hour: Int): String = "Selamat ${part(hour)}, Sobat Cemilan! \uD83D\uDC4B"
+    fun text(hour: Int): String = "Selamat ${part(hour)}, Sobat Cemilan!"
 }

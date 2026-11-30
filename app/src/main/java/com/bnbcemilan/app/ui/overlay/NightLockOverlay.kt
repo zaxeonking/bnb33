@@ -172,7 +172,7 @@ private fun NightLockContent(opening: Boolean, nowTick: Long) {
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(
-                    text = if (opening) "Kami sudah buka! \uD83C\uDF89" else "BnB Cemilan lagi istirahat \uD83C\uDF19",
+                    text = if (opening) "Kami sudah buka!" else "BnB Cemilan lagi istirahat",
                     color = Color.White,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 24.sp,

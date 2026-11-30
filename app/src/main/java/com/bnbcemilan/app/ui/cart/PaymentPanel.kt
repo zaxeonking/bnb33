@@ -1,5 +1,7 @@
 package com.bnbcemilan.app.ui.cart
 
+import androidx.compose.material3.Icon
+import com.bnbcemilan.app.ui.icons.BnbIcons
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -63,7 +65,7 @@ import com.bnbcemilan.app.ui.theme.BnbColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val BoxShape = RoundedCornerShape(14.dp)
+private val BoxShape = RoundedCornerShape(18.dp)
 
 @Composable
 private fun PayBox(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
@@ -111,7 +113,7 @@ private fun QrisPanel(
     val save: () -> Unit = {
         scope.launch {
             val ok = QrisSaver.save(context, R.drawable.qris)
-            checkout.showMessage(if (ok) "Gambar QRIS tersimpan di galeri \u2713" else "Gambar QRIS gagal disimpan.", 3000L)
+            checkout.showMessage(if (ok) "Gambar QRIS tersimpan di galeri." else "Gambar QRIS gagal disimpan.", 3000L)
         }
     }
     // Android 9 ke bawah butuh izin tulis penyimpanan; Android 10+ tidak.
@@ -166,7 +168,8 @@ private fun QrisPanel(
             }
             Spacer(Modifier.height(8.dp))
             GhostButton(
-                text = if (checkout.proof != null) "\uD83D\uDCF7 Ganti bukti pembayaran" else "\uD83D\uDCF7 Unggah bukti pembayaran",
+                text = if (checkout.proof != null) "Ganti bukti pembayaran" else "Unggah bukti pembayaran",
+                icon = BnbIcons.Camera,
                 onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 enabled = !checkout.proofBusy,
                 modifier = Modifier.fillMaxWidth(),
@@ -189,7 +192,10 @@ private fun QrisPanel(
                         modifier = Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, BnbColors.Line, RoundedCornerShape(10.dp)),
                     )
                     Column(Modifier.weight(1f)) {
-                        Text("Bukti siap dikirim \u2713", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = BnbColors.OliveDeep)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Icon(BnbIcons.Check, contentDescription = null, tint = BnbColors.OliveDeep, modifier = Modifier.size(16.dp))
+                            Text("Bukti siap dikirim", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = BnbColors.OliveDeep)
+                        }
                         Text("${maxOf(1, Math.round(proof.bytes / 1024f))} KB", fontSize = 12.5.sp, color = BnbColors.Muted)
                     }
                     Text(
@@ -221,13 +227,15 @@ private fun CashPanel(
         FieldLabel("Cara membayar tunai")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SegOption(
-                label = "\uD83D\uDC4C Uang Pas",
+                label = "Uang Pas",
+                icon = BnbIcons.Equal,
                 selected = checkout.cashMode == Payment.CashMode.EXACT,
                 onClick = { checkout.selectCashMode(Payment.CashMode.EXACT) },
                 modifier = Modifier.weight(1f),
             )
             SegOption(
-                label = "\uD83D\uDD04 Uang Kembali",
+                label = "Uang Kembali",
+                icon = BnbIcons.Refresh,
                 selected = checkout.cashMode == Payment.CashMode.CHANGE,
                 onClick = { checkout.selectCashMode(Payment.CashMode.CHANGE) },
                 modifier = Modifier.weight(1f),
@@ -343,7 +351,7 @@ private fun PayChip(label: String, selected: Boolean, onClick: () -> Unit) {
         Modifier
             .defaultMinSize(minHeight = 40.dp)
             .background(if (selected) Color(0xFFFFF8EC) else BnbColors.White, shape)
-            .border(1.5.dp, if (selected) BnbColors.Orange else BnbColors.Line, shape)
+            .border(1.5.dp, if (selected) BnbColors.Olive else BnbColors.Line, shape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,

@@ -8,14 +8,12 @@ import java.text.Normalizer
 data class MenuChip(
     val id: String,
     val name: String,
-    val emoji: String,
     val colorHex: String,
     val isBestSeller: Boolean = false,
 )
 
 data class MenuSection(
     val id: String,
-    val emoji: String,
     val title: String,
     /** Teks kecil di samping judul: "3 menu" / "bulan ini" / "bulan ini & 30 hari terakhir" / "". */
     val small: String,
@@ -25,9 +23,12 @@ data class MenuSection(
     val subtitle: String? = null,
 )
 
+/** Ikon keadaan kosong di layar Menu (digambar sebagai ikon vektor di UI). */
+enum class EmptyIcon { SEARCH, MENU }
+
 sealed interface MenuView {
     data class Sections(val sections: List<MenuSection>) : MenuView
-    data class Empty(val icon: String, val title: String, val text: String) : MenuView
+    data class Empty(val icon: EmptyIcon, val title: String, val text: String) : MenuView
 }
 
 /** Port renderCategories / renderMenu / bestSellerMenuHtml / matches di js/app.js (tanpa HTML). */
@@ -55,11 +56,11 @@ object MenuRules {
         return q.split(' ').all { hay.contains(it) }
     }
 
-    /** 🔥 Best Seller (bila data penjualan siap) → Semua Menu → kategori database. */
+    /** Best Seller (bila data penjualan siap) → Semua Menu → kategori database. */
     fun chips(categories: List<Category>, bestSellerReady: Boolean): List<MenuChip> = buildList {
-        if (bestSellerReady) add(MenuChip(BS_CAT, "Best Seller", "🔥", "#D97706", isBestSeller = true))
-        add(MenuChip(ALL_CAT, "Semua Menu", "🍽️", "#2D2D2D"))
-        categories.forEach { add(MenuChip(it.id, it.name, it.emoji, it.color)) }
+        if (bestSellerReady) add(MenuChip(BS_CAT, "Best Seller", "#D97706", isBestSeller = true))
+        add(MenuChip(ALL_CAT, "Semua Menu", "#2D2D2D"))
+        categories.forEach { add(MenuChip(it.id, it.name, it.color)) }
     }
 
     /** Kategori aktif yang sah: Best Seller tanpa data / kategori yang hilang → Semua Menu. */
@@ -89,22 +90,22 @@ object MenuRules {
         val sections = cats.mapNotNull { cat ->
             val list = products.filter { it.category == cat.id && matches(it, q) }
             if (list.isEmpty()) null
-            else MenuSection(cat.id, cat.emoji, cat.name, "${list.size} menu", list)
+            else MenuSection(cat.id, cat.name, "${list.size} menu", list)
         }
         if (sections.isNotEmpty()) return MenuView.Sections(sections)
 
         val current = categories.firstOrNull { it.id == category }
         return when {
             q.isNotEmpty() -> MenuView.Empty(
-                "🔍", "Produk tidak ditemukan",
+                EmptyIcon.SEARCH, "Produk tidak ditemukan",
                 "Tidak ada menu untuk “$shownQuery”" + (current?.let { " di kategori ${it.name}" } ?: "") +
-                    ". Coba kata lain atau pilih Semua Menu.",
+                    ". Coba kata lain.",
             )
             current != null -> MenuView.Empty(
-                current.emoji, "Menu ${current.name} segera hadir",
+                EmptyIcon.MENU, "Menu ${current.name} segera hadir",
                 "Sabar ya, kami sedang menyiapkan menu terbaik untukmu.",
             )
-            else -> MenuView.Empty("🍽️", "Menu belum tersedia", "")
+            else -> MenuView.Empty(EmptyIcon.MENU, "Menu belum tersedia", "")
         }
     }
 
@@ -113,13 +114,13 @@ object MenuRules {
         val list = top.filter { matches(it, q) }
         if (list.isEmpty() && q.isNotEmpty() && top.isNotEmpty()) {
             return MenuView.Empty(
-                "🔍", "Produk tidak ditemukan",
-                "Tidak ada Best Seller untuk “$shownQuery”. Coba kata lain atau pilih Semua Menu.",
+                EmptyIcon.SEARCH, "Produk tidak ditemukan",
+                "Tidak ada Best Seller untuk “$shownQuery”. Coba kata lain.",
             )
         }
         val small = if (top.isEmpty()) "" else if (fill) "bulan ini & 30 hari terakhir" else "bulan ini"
         val sub = if (fill) "Menu yang paling banyak dipesan belakangan ini!" else "Menu yang paling banyak dipesan bulan ini!"
-        return MenuView.Sections(listOf(MenuSection(BS_CAT, "🔥", "Best Seller", small, list, isBestSeller = true, subtitle = sub)))
+        return MenuView.Sections(listOf(MenuSection(BS_CAT, "Best Seller", small, list, isBestSeller = true, subtitle = sub)))
     }
 
     /** "#D97706" / "D97706" / "#fff" → ARGB. Null bila tidak sah. */
@@ -138,11 +139,8 @@ object MenuRules {
 
     fun hasRating(p: Product): Boolean = (p.ratingCount ?: 0) > 0 && p.ratingAvg != null
 
-    /** "★★★★☆" */
-    fun stars(n: Int): String {
-        val c = n.coerceIn(0, 5)
-        return "★".repeat(c) + "☆".repeat(5 - c)
-    }
+    /** Jumlah bintang terisi (0..5) untuk ditampilkan sebagai ikon. */
+    fun starCount(n: Int): Int = n.coerceIn(0, 5)
 
     /** Nama untuk toast/aksesibilitas (cartName bila ada). */
     fun displayName(p: Product): String = p.cartName?.takeIf { it.isNotEmpty() } ?: p.name
