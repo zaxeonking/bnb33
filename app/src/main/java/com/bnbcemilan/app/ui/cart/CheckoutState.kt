@@ -207,7 +207,7 @@ class CheckoutState(
         cashError = null
     }
 
-    fun setCashCustom(text: String) {
+    fun updateCashCustom(text: String) {
         cashCustom = text.filter { it in '0'..'9' || it == '.' || it == ',' || it == ' ' }
         cashError = null
     }

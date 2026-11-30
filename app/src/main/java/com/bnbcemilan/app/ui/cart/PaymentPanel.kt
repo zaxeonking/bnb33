@@ -283,7 +283,7 @@ private fun ChangeDetail(checkout: CheckoutState, total: Long) {
         if (checkout.cashCustomMode) {
             BnbTextField(
                 value = checkout.cashCustom,
-                onValueChange = { checkout.setCashCustom(it) },
+                onValueChange = { checkout.updateCashCustom(it) },
                 placeholder = "Contoh: 50000",
                 maxLength = Checkout.MAX_CUSTOM_DIGITS,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
