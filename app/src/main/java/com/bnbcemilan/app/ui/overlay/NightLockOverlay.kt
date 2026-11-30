@@ -306,8 +306,9 @@ private fun LockIcon(opening: Boolean) {
 
             // Badan
             val bodyScale = 1f + 0.08f * (lift.value * (1f - lift.value) * 4f)
+            val pivotY = bodyTop + 33.dp.toPx()
             withTransform({
-                scale(bodyScale, bodyScale, Offset(w / 2f, bodyTop + 33.dp.toPx()))
+                scale(bodyScale, bodyScale, Offset(w / 2f, pivotY))
             }) {
                 drawRoundRect(
                     brush = Brush.linearGradient(
