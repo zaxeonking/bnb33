@@ -1,6 +1,7 @@
 # BnB Cemilan — Android (Kotlin + Jetpack Compose)
 
-Fase 1: skeleton aplikasi + CI.
+Fase 1: skeleton aplikasi + CI (selesai).
+Fase 2: domain murni (Money, NightLock, Kelas, Catalog, CartRules, Payment, Stage, Receipt) + tes JUnit.
 
 ## Cara pakai
 1. Upload zip fase ke **root repo** (zip langsung di root, bukan di folder).
