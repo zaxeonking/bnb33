@@ -14,8 +14,8 @@
 - [x] F0 Keputusan & kunci versi
 - [x] F1 Skeleton + CI hijau (APK terpasang di HP, build 3, Android API 34)
 - [x] F2 Domain murni + tes (CI hijau)
-- [~] F3 Data layer & jaringan (kode ditulis, menunggu CI + cek di HP)
-- [ ] F4 Shell UI & beranda
+- [~] F3 Data layer & jaringan (build pertama merah karena `/*` di KDoc BnbApi.kt, sudah diperbaiki; menunggu CI hijau)
+- [~] F4 Shell UI & beranda (kode ditulis, menunggu CI + cek di HP)
 - [ ] F5 Menu & katalog
 - [ ] F6 Keranjang & checkout (6a ☐ 6b ☐ 6c ☐ 6d ☐)
 - [ ] F7 Pesanan, notifikasi, ulasan
@@ -29,7 +29,13 @@
 |---|---|---|---|
 | 2026-11-30 | F1 | Hijau, APK terpasang di HP | Layar skeleton tampil |
 | 2026-11-30 | F2 | Hijau | 73 tes domain |
-| 2026-11-30 | F3 | Menunggu CI | OkHttp (tanpa Retrofit), DataStore 1.2.1, serialization 1.10.0; TlsCompat masih no-op |
+| 2026-11-30 | F3 | Merah → diperbaiki | `Unclosed comment` di BnbApi.kt:71 (tulisan `/api/*` di dalam KDoc). Sudah diganti `/api/...` |
+| 2026-11-30 | F4 | Menunggu CI | Shell UI: tab bar statis, header, beranda, NightLock overlay, intro sederhana, sheet notifikasi dasar. Layar debug Fase 3 dibuang |
 
 ## Bug / utang teknis
-- _(kosong)_
+- Kotlin mendukung komentar BERSARANG: jangan menulis `/*` (mis. `/api/*`) di dalam komentar `/** ... */`. Tulis `/api/...`.
+- Font Poppins belum dibundel (pakai font sistem). Tambahkan file font ke `res/font/` lalu pasang di `Type.kt` (tak bisa diunduh dari sisi Claude tanpa jaringan).
+- NightLock memakai jam perangkat. Web mengoreksi dengan header `Date` server; belum diport (jam HP meleset bisa membuka/menutup kunci salah).
+- Tab bar belum blur sungguhan & belum bisa digeser (Fase 9). Intro goo juga Fase 9.
+- Sheet notifikasi masih dasar: belum ada waktu relatif & ketuk-untuk-buka-pesanan (Fase 7).
+- Teks "Cara Pesan" memakai tangkapan layar versi web (gambar lama); ganti dengan tangkapan layar aplikasi bila sudah mau.

@@ -1,0 +1,124 @@
+package com.bnbcemilan.app.ui.icons
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.unit.dp
+
+/**
+ * Ikon vektor sendiri (kanvas 24x24, gaya sama dengan SVG di web) supaya tidak perlu
+ * pustaka material-icons-extended. Warna ditentukan oleh `Icon(tint = ...)`.
+ * Path diambil dari SVG di index.html web v16.
+ */
+object BnbIcons {
+    private fun stroke(name: String, width: Float, vararg paths: String): ImageVector {
+        val b = ImageVector.Builder(
+            name = name, defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f,
+        )
+        for (d in paths) {
+            b.addPath(
+                pathData = PathParser().parsePathString(d).toNodes(),
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = width,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+        }
+        return b.build()
+    }
+
+    private fun filled(name: String, d: String): ImageVector =
+        ImageVector.Builder(
+            name = name, defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f,
+        ).addPath(
+            pathData = PathParser().parsePathString(d).toNodes(),
+            fill = SolidColor(Color.Black),
+        ).build()
+
+    val Home: ImageVector by lazy {
+        stroke("Home", 2.0f,
+            "M3 11.5 12 4l9 7.5",
+            "M5 10v10h14V10",
+            "M10 20v-6h4v6")
+    }
+
+    val Menu: ImageVector by lazy {
+        stroke("Menu", 2.0f,
+            "M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2",
+            "M7 2v20",
+            "M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7")
+    }
+
+    val Cart: ImageVector by lazy {
+        stroke("Cart", 2.0f,
+            "M7.8 21a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0",
+            "M17.8 21a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0",
+            "M2 3h3l2.6 12.4a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 2-1.5L22 7H6")
+    }
+
+    val Orders: ImageVector by lazy {
+        stroke("Orders", 2.0f,
+            "M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1z",
+            "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2",
+            "M12 11h4M12 16h4M8 11h.01M8 16h.01")
+    }
+
+    val Bell: ImageVector by lazy {
+        stroke("Bell", 2.0f,
+            "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9",
+            "M10.3 21a1.94 1.94 0 0 0 3.4 0")
+    }
+
+    val Arrow: ImageVector by lazy {
+        stroke("Arrow", 2.6f,
+            "M5 12h14M13 6l6 6-6 6")
+    }
+
+    val ChatContact: ImageVector by lazy {
+        stroke("ChatContact", 2.0f,
+            "M21 12a8.5 8.5 0 0 1-12.2 7.6L3.5 21l1.5-4.9A8.5 8.5 0 1 1 21 12z",
+            "M8.5 11h7M8.5 14.5h4.5")
+    }
+
+    val Phone: ImageVector by lazy {
+        stroke("Phone", 2.0f,
+            "M9.5 2.5h5a2.5 2.5 0 0 1 2.5 2.5v14a2.5 2.5 0 0 1 -2.5 2.5h-5a2.5 2.5 0 0 1 -2.5 -2.5v-14a2.5 2.5 0 0 1 2.5 -2.5z",
+            "M11 18.5h2",
+            "m10 9 1.6 1.6L14.5 7.5")
+    }
+
+    val Globe: ImageVector by lazy {
+        stroke("Globe", 2.0f,
+            "M2.5 12a9.5 9.5 0 1 0 19 0a9.5 9.5 0 1 0 -19 0",
+            "M2.5 12h19",
+            "M12 2.5c2.6 2.7 4 6 4 9.5s-1.4 6.8-4 9.5c-2.6-2.7-4-6-4-9.5s1.4-6.8 4-9.5z")
+    }
+
+    val Back: ImageVector by lazy {
+        stroke("Back", 2.4f,
+            "M15 6l-6 6 6 6")
+    }
+
+    val Mail: ImageVector by lazy {
+        stroke("Mail", 2.0f,
+            "M5.5 5h13a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-9a2.5 2.5 0 0 1 2.5 -2.5z",
+            "m3.5 7 8.5 6 8.5-6")
+    }
+
+    val Instagram: ImageVector by lazy {
+        stroke("Instagram", 2.1f,
+            "M8.2 3h7.6a5.2 5.2 0 0 1 5.2 5.2v7.6a5.2 5.2 0 0 1 -5.2 5.2h-7.6a5.2 5.2 0 0 1 -5.2 -5.2v-7.6a5.2 5.2 0 0 1 5.2 -5.2z",
+            "M7.9 12a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0 -8.2 0",
+            "M17.4 6.6h.01")
+    }
+
+    val WhatsApp: ImageVector by lazy { filled("WhatsApp", "M17.5 14.4c-.3-.15-1.75-.86-2.02-.96-.27-.1-.47-.15-.67.15-.2.3-.77.96-.94 1.16-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.7.63.71.23 1.36.2 1.87.12.57-.09 1.75-.72 2-1.41.25-.69.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35zM12.05 21.8h-.01a9.9 9.9 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.89 6.99c0 5.45-4.44 9.88-9.88 9.88zM20.52 3.45A11.8 11.8 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.68 1.45h.01c6.55 0 11.89-5.34 11.89-11.89 0-3.18-1.24-6.16-3.48-8.4z") }
+
+    val TikTok: ImageVector by lazy { filled("TikTok", "M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z") }
+}

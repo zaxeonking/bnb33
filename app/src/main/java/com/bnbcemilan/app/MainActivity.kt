@@ -7,8 +7,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import com.bnbcemilan.app.ui.StartScreen
-import com.bnbcemilan.app.ui.debug.DebugScreen
+import com.bnbcemilan.app.ui.AppRoot
 import com.bnbcemilan.app.ui.theme.BnbTheme
 
 class MainActivity : ComponentActivity() {
@@ -22,12 +21,7 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             BnbTheme {
-                // Fase 3: layar debug hanya di build debug; rilis tetap layar awal.
-                if (BuildConfig.DEBUG) {
-                    DebugScreen((application as BnbApp).container)
-                } else {
-                    StartScreen()
-                }
+                AppRoot((application as BnbApp).container)
             }
         }
     }

@@ -10,7 +10,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
- * Klien 5 endpoint Vercel (`/api/*`). Semua fungsi melempar [ApiException] bila gagal;
+ * Klien 5 endpoint Vercel (`/api/...`). Semua fungsi melempar [ApiException] bila gagal;
  * `userMessage`-nya siap tampil. [baseUrl] = API_BASE_URL (tanpa rahasia).
  */
 class BnbApi(

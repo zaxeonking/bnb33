@@ -1,5 +1,6 @@
 # BnB Cemilan — Android (Kotlin + Jetpack Compose)
 
+Fase 4: shell UI (tema, navigasi 4 tab + BackHandler, header, beranda, Night Lock, intro sederhana). Layar debug Fase 3 dibuang.
 Fase 1: skeleton aplikasi + CI (selesai).
 Fase 3: data layer (OkHttp + kotlinx.serialization, DataStore, CatalogRepo) + layar debug di build debug.
 Fase 2: domain murni (Money, NightLock, Kelas, Catalog, CartRules, Payment, Stage, Receipt) + tes JUnit.

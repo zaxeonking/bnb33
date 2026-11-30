@@ -43,4 +43,8 @@ class AppContainer(context: Context) {
     val prefStore = PrefStore(dataStore)
 
     val catalogRepo = CatalogRepo(api, cartStore)
+
+    /** Intro hanya diputar sekali per proses (sama dengan sessionStorage di web). */
+    @Volatile
+    var introShown: Boolean = false
 }
