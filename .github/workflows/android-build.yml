@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write   # perlu untuk membuat GitHub Release
 
 jobs:
   build:
@@ -87,20 +87,33 @@ jobs:
         run: |
           {
             echo "## Build berhasil"
-            echo "Unduh APK di bagian **Artifacts** di bawah halaman ini: \`bnb-debug-apk\`."
+            echo "APK diunggah ke tab **Releases** (tag debug-latest)."
             echo "Server: \`${API_BASE_URL:-https://bnb33.vercel.app (default)}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Unggah APK debug
+      - name: Unggah APK ke GitHub Release
         if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: bnb-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
+          NAME="BnB-Cemilan-debug-build${{ github.run_number }}.apk"
+          cp "$APK" "$NAME"
+          TAG="debug-latest"
+          # Satu release bergulir: hapus yang lama supaya tidak menumpuk
+          gh release delete "$TAG" --cleanup-tag --yes || true
+          gh release create "$TAG" "$NAME" \
+            --target "${{ github.sha }}" \
+            --prerelease \
+            --title "Debug build #${{ github.run_number }}" \
+            --notes "APK debug otomatis dari commit ${{ github.sha }} (run #${{ github.run_number }})."
+          URL=$(gh release view "$TAG" --json url --jq .url)
+          echo "APK: $URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "Unduh APK di: $URL"
 
-      - name: Unggah laporan & log
+      - name: Unggah laporan & log (opsional)
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: bnb-reports
