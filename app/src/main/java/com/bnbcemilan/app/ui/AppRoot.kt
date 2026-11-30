@@ -50,7 +50,8 @@ import androidx.compose.ui.platform.LocalContext
 import com.bnbcemilan.app.ui.menu.MenuScreen
 import com.bnbcemilan.app.ui.components.ToastHost
 import com.bnbcemilan.app.ui.components.ToastState
-import com.bnbcemilan.app.ui.tabs.OrdersTabPlaceholder
+import com.bnbcemilan.app.data.repo.SyncResult
+import com.bnbcemilan.app.ui.orders.OrdersScreen
 import com.bnbcemilan.app.ui.theme.BnbColors
 import java.time.LocalTime
 import kotlinx.coroutines.delay
@@ -66,6 +67,9 @@ fun AppRoot(container: AppContainer) {
     val cart by container.cartStore.entries.collectAsState(initial = emptyList())
     val notifs by container.notifStore.notifs.collectAsState(initial = emptyList())
     val unread by container.notifStore.unreadCount.collectAsState(initial = 0)
+    val orders by container.orderStore.orders.collectAsState(initial = emptyList())
+    val syncing by container.statusSync.syncing.collectAsState()
+    val navRequest by container.navRequests.collectAsState()
     val cartCount = remember(cart) { CartRules.count(cart) }
 
     var tab by rememberSaveable(stateSaver = androidx.compose.runtime.saveable.Saver<AppTab, String>(
@@ -74,6 +78,20 @@ fun AppRoot(container: AppContainer) {
     )) { mutableStateOf(AppTab.HOME) }
     var showNotif by rememberSaveable { mutableStateOf(false) }
     val stateHolder = rememberSaveableStateHolder()
+
+    // Ketukan notifikasi sistem -> pindah tab (MainActivity menaruh permintaannya di container).
+    LaunchedEffect(navRequest) {
+        val requested = navRequest
+        if (requested != null) {
+            tab = requested
+            showNotif = false
+            container.navRequests.value = null
+        }
+    }
+    // Membuka tab Pesanan = sinkron status segera (diredam bila baru saja sinkron).
+    LaunchedEffect(tab) {
+        if (tab == AppTab.ORDERS) container.statusSync.sync(minGapMs = 3_000L)
+    }
 
     // Jam: dicek tiap detik (jam sistem dibaca ulang setiap kali, jadi tetap benar setelah app di latar).
     var tick by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -167,7 +185,25 @@ fun AppRoot(container: AppContainer) {
                             onGoMenu = { tab = AppTab.MENU },
                             bottomSpace = bottomSpace,
                         )
-                        AppTab.ORDERS -> OrdersTabPlaceholder(bottomSpace)
+                        AppTab.ORDERS -> OrdersScreen(
+                            orders = orders,
+                            products = catalog.products,
+                            syncing = syncing,
+                            onRefresh = {
+                                scope.launch {
+                                    val result = container.statusSync.sync()
+                                    if (result is SyncResult.Failed) toast.show(result.message, 3500L)
+                                }
+                            },
+                            onGoMenu = { tab = AppTab.MENU },
+                            loadReviews = { id -> container.api.getReviewsByOrder(id) },
+                            submitReview = { orderId, productId, rating, comment ->
+                                container.api.postReview(orderId, productId, rating, comment)
+                                // Rating produk di katalog berubah di server: muat ulang di latar.
+                                scope.launch { container.catalogRepo.refresh() }
+                            },
+                            bottomSpace = bottomSpace,
+                        )
                     }
                 }
             }
@@ -199,7 +235,12 @@ fun AppRoot(container: AppContainer) {
         if (showNotif) {
             NotifSheet(
                 notifs = notifs,
-                onMarkRead = { id -> scope.launch { container.notifStore.markRead(id) } },
+                nowMs = tick,
+                onOpen = { n ->
+                    scope.launch { container.notifStore.markRead(n.id) }
+                    tab = AppTab.ORDERS
+                    showNotif = false
+                },
                 onMarkAllRead = { scope.launch { container.notifStore.markAllRead() } },
                 onDismiss = { showNotif = false },
             )

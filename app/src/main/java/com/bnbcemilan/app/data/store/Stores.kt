@@ -11,6 +11,7 @@ import com.bnbcemilan.app.domain.model.CartEntry
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 
@@ -50,6 +51,9 @@ class OrderStore(dataStore: DataStore<Preferences>, json: Json) {
 
     val orders: Flow<List<StoredOrder>> = store.flow
 
+    /** Isi saat ini (sekali baca), untuk sinkron status. */
+    suspend fun snapshot(): List<StoredOrder> = orders.first()
+
     suspend fun add(order: StoredOrder) = store.update { OrderRules.add(it, order) }
     suspend fun update(transform: (List<StoredOrder>) -> List<StoredOrder>) = store.update(transform)
 }
@@ -61,7 +65,23 @@ class NotifStore(dataStore: DataStore<Preferences>, json: Json) {
     val notifs: Flow<List<StoredNotif>> = store.flow
     val unreadCount: Flow<Int> = store.flow.map { NotifRules.unreadCount(it) }
 
+    suspend fun snapshot(): List<StoredNotif> = notifs.first()
+
     suspend fun push(notif: StoredNotif) = store.update { NotifRules.push(it, notif) }
+
+    /** true bila notifikasi baru benar-benar ditambahkan (id belum ada); false bila duplikat. */
+    suspend fun pushIfNew(notif: StoredNotif): Boolean {
+        var added = false
+        store.update { cur ->
+            if (cur.any { it.id == notif.id }) {
+                cur
+            } else {
+                added = true
+                NotifRules.push(cur, notif)
+            }
+        }
+        return added
+    }
     suspend fun markRead(id: String) = store.update { NotifRules.markRead(it, id) }
     suspend fun markAllRead() = store.update { NotifRules.markAllRead(it) }
 }

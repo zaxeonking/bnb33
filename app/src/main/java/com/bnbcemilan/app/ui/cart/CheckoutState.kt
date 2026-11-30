@@ -13,6 +13,7 @@ import com.bnbcemilan.app.data.api.BnbApi
 import com.bnbcemilan.app.data.repo.CatalogRepo
 import com.bnbcemilan.app.data.store.CartStore
 import com.bnbcemilan.app.data.store.OrderStore
+import com.bnbcemilan.app.data.store.StoredOrder
 import com.bnbcemilan.app.domain.Checkout
 import com.bnbcemilan.app.domain.Kelas
 import com.bnbcemilan.app.domain.PayMethod
@@ -65,6 +66,8 @@ class CheckoutState(
     private val catalogRepo: CatalogRepo,
     private val scope: CoroutineScope,
     private val appContext: Context,
+    /** Dipanggil (di scope aplikasi) setelah pesanan tercatat: notifikasi awal, izin notifikasi, sinkron status. */
+    private val onOrderPlaced: suspend (StoredOrder) -> Unit = {},
 ) {
     var step by mutableStateOf(CartStep.CART)
         private set
@@ -345,13 +348,25 @@ class CheckoutState(
     ) {
         val summary = Checkout.summarize(method, mode, total, received, result)
 
-        // 1) Catat pesanan di perangkat (tab Pesanan memantau statusnya mulai Fase 7).
+        // 1) Catat pesanan di perangkat (tab Pesanan memantau statusnya lewat StatusSync).
+        val stored = Checkout.storedOrder(result, nameValue, pickupValue, total, lines, System.currentTimeMillis())
         try {
-            orderStore.add(Checkout.storedOrder(result, nameValue, pickupValue, total, lines, System.currentTimeMillis()))
+            orderStore.add(stored)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // Pesanan sudah tersimpan di server; gagal mencatat lokal tidak boleh menghentikan alur.
+        }
+
+        // 1b) Notifikasi awal + sinkron status; tidak menunda layar sukses dan tidak boleh menggagalkan alur.
+        scope.launch {
+            try {
+                onOrderPlaced(stored)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // abaikan: sinkron berkala akan menyusul
+            }
         }
 
         // 2) Struk WhatsApp (dibangun sebelum keranjang dikosongkan).

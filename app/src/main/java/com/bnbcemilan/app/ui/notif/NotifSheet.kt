@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -16,25 +17,29 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bnbcemilan.app.core.TimeText
 import com.bnbcemilan.app.data.store.StoredNotif
 import com.bnbcemilan.app.ui.components.BnbButton
 import com.bnbcemilan.app.ui.theme.BnbColors
 
 /**
- * Lembar notifikasi (versi dasar Fase 4: daftar + tandai dibaca). Waktu relatif, ketuk untuk
- * membuka pesanan, dan notifikasi sistem menyusul di Fase 7.
+ * Lembar notifikasi: daftar dengan waktu relatif, tandai dibaca (satu/semua), dan ketuk untuk membuka
+ * tab Pesanan. [nowMs] = jam sekarang (dari AppRoot) supaya waktu relatif ikut berjalan.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotifSheet(
     notifs: List<StoredNotif>,
-    onMarkRead: (String) -> Unit,
+    nowMs: Long,
+    onOpen: (StoredNotif) -> Unit,
     onMarkAllRead: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -69,11 +74,25 @@ fun NotifSheet(
                                 .fillMaxWidth()
                                 .background(if (n.read) BnbColors.White else Color(0xFFFFF4E0), shape)
                                 .border(1.5.dp, if (n.read) BnbColors.Line else BnbColors.Orange.copy(alpha = 0.5f), shape)
-                                .clickable { onMarkRead(n.id) }
+                                .clickable(role = Role.Button) { onOpen(n) }
                                 .padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
-                            Text(n.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BnbColors.Dark)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    n.title,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = BnbColors.Dark,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    TimeText.relative(nowMs, n.ts),
+                                    fontSize = 11.5.sp,
+                                    color = BnbColors.Muted,
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
+                            }
                             Text(n.body, fontSize = 13.sp, lineHeight = 19.sp, color = BnbColors.Muted)
                         }
                     }

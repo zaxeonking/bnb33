@@ -1,0 +1,333 @@
+package com.bnbcemilan.app.ui.orders
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.bnbcemilan.app.core.Money
+import com.bnbcemilan.app.core.TimeText
+import com.bnbcemilan.app.data.api.OrderReview
+import com.bnbcemilan.app.data.store.StoredOrder
+import com.bnbcemilan.app.domain.OrderView
+import com.bnbcemilan.app.domain.Stage
+import com.bnbcemilan.app.domain.StageRules
+import com.bnbcemilan.app.domain.model.Product
+import com.bnbcemilan.app.ui.components.BnbButton
+import com.bnbcemilan.app.ui.components.wrapWidth
+import com.bnbcemilan.app.ui.theme.BnbColors
+import kotlinx.coroutines.CancellationException
+
+/**
+ * Tab Pesanan: kartu pesanan lokal (maks 20) dengan stepper tahap, item, total, dan tombol penilaian
+ * untuk pesanan selesai. Status diperbarui oleh StatusSync (AppRoot meneruskan daftar terbarunya).
+ */
+@Composable
+fun OrdersScreen(
+    orders: List<StoredOrder>,
+    products: List<Product>,
+    syncing: Boolean,
+    onRefresh: () -> Unit,
+    onGoMenu: () -> Unit,
+    loadReviews: suspend (String) -> List<OrderReview>,
+    submitReview: suspend (String, String, Int, String?) -> Unit,
+    bottomSpace: Dp,
+    modifier: Modifier = Modifier,
+) {
+    // Ulasan yang sudah ada per pesanan selesai: orderId -> (productId -> ulasan). Menentukan teks tombol.
+    val reviewCache = remember { mutableStateMapOf<String, Map<String, OrderReview>>() }
+    var reviewing by remember { mutableStateOf<StoredOrder?>(null) }
+
+    val completedIds = orders.filter { it.stage == Stage.COMPLETED }.map { it.id }
+    LaunchedEffect(completedIds) {
+        for (id in completedIds) {
+            if (reviewCache.containsKey(id)) continue
+            try {
+                reviewCache[id] = loadReviews(id).associateBy { it.productId }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // diam: tombol tetap \"Beri Penilaian\", sheet akan mencoba memuat lagi
+            }
+        }
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        contentPadding = PaddingValues(top = 4.dp, bottom = bottomSpace + 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "header") {
+            OrdersHeader(
+                syncing = syncing,
+                showRefresh = orders.isNotEmpty(),
+                onRefresh = onRefresh,
+                modifier = Modifier.wrapWidth(640.dp),
+            )
+        }
+        if (orders.isEmpty()) {
+            item(key = "empty") { EmptyOrders(onGoMenu, Modifier.wrapWidth(520.dp)) }
+        } else {
+            items(orders, key = { it.id }) { order ->
+                OrderCard(
+                    order = order,
+                    reviewed = reviewCache[order.id]?.isNotEmpty() == true,
+                    onReview = { reviewing = order },
+                    modifier = Modifier.wrapWidth(640.dp),
+                )
+            }
+        }
+    }
+
+    val target = reviewing
+    if (target != null) {
+        ReviewSheet(
+            order = target,
+            products = products,
+            cached = reviewCache[target.id].orEmpty(),
+            loadReviews = loadReviews,
+            submit = submitReview,
+            onLoaded = { map -> reviewCache[target.id] = map },
+            onSaved = { review -> reviewCache[target.id] = reviewCache[target.id].orEmpty() + (review.productId to review) },
+            onDismiss = { reviewing = null },
+        )
+    }
+}
+
+@Composable
+private fun OrdersHeader(syncing: Boolean, showRefresh: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "Pesanan Saya",
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 22.sp,
+            color = BnbColors.OliveDeep,
+            modifier = Modifier.weight(1f),
+        )
+        if (showRefresh) {
+            Box(
+                Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clickable(enabled = !syncing, role = Role.Button, onClick = onRefresh)
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (syncing) "Memperbarui…" else "\u21BB Perbarui",
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    color = if (syncing) BnbColors.Muted else BnbColors.Orange,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyOrders(onGoMenu: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier.padding(top = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("\uD83E\uDDFE", fontSize = 44.sp)
+        Text("Belum ada pesanan", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = BnbColors.OliveDeep)
+        Text(
+            "Pesanan yang kamu buat akan muncul di sini, lengkap dengan status terbarunya.",
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
+            color = BnbColors.Muted,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        BnbButton("Lihat Menu", onGoMenu, color = BnbColors.Olive)
+    }
+}
+
+@Composable
+private fun OrderCard(order: StoredOrder, reviewed: Boolean, onReview: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(18.dp)
+    val stage = order.stage
+    Column(
+        modifier
+            .background(BnbColors.White, shape)
+            .border(1.5.dp, BnbColors.Line, shape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(StageRules.shortId(order.id), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = BnbColors.OliveDeep)
+                val meta = listOf(TimeText.dateTime(order.createdAt), order.pickup).filter { it.isNotBlank() }.joinToString(" \u00B7 ")
+                if (meta.isNotEmpty()) Text(meta, fontSize = 12.sp, color = BnbColors.Muted)
+            }
+            StageChip(order)
+        }
+
+        if (stage != null) {
+            Stepper(stage, order.pickup)
+        } else {
+            Text(
+                "Status: " + StageRules.stageLabel(null, order.pickup, order.status),
+                fontSize = 13.sp,
+                color = BnbColors.Muted,
+            )
+        }
+
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            order.items.forEach { item ->
+                Row(Modifier.fillMaxWidth()) {
+                    Text(
+                        "${item.qty}\u00D7",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.5.sp,
+                        color = BnbColors.Muted,
+                        modifier = Modifier.width(34.dp),
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(item.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = BnbColors.Dark)
+                        item.variant?.takeIf { it.isNotBlank() }?.let {
+                            Text(it, fontSize = 12.sp, lineHeight = 17.sp, color = BnbColors.Muted)
+                        }
+                    }
+                }
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Total", fontSize = 14.sp, color = BnbColors.Muted, modifier = Modifier.weight(1f))
+            Text(Money.formatRp(order.total), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark)
+        }
+
+        if (stage == Stage.COMPLETED) {
+            BnbButton(
+                text = if (reviewed) "Ubah Penilaian" else "Beri Penilaian",
+                onClick = onReview,
+                color = BnbColors.Olive,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun StageChip(order: StoredOrder) {
+    val stage = order.stage
+    val (bg, fg) = when (stage) {
+        Stage.PENDING -> Color(0xFFFFF4E0) to BnbColors.OrangeDeep
+        Stage.PROCESSING -> Color(0xFFFFE9C7) to BnbColors.OrangeDeep
+        Stage.READY -> Color(0xFFE6EFD3) to BnbColors.OliveDeep
+        Stage.COMPLETED -> BnbColors.OliveDeep to BnbColors.White
+        null -> Color(0xFFEFEAE0) to BnbColors.Muted
+    }
+    Text(
+        StageRules.stageLabel(stage, order.pickup, order.status),
+        color = fg,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .background(bg, RoundedCornerShape(999.dp))
+            .padding(horizontal = 11.dp, vertical = 5.dp),
+    )
+}
+
+/** Stepper 4 tahap: garis penghubung + titik (✓ untuk yang terlewati, oranye untuk yang sedang berjalan). */
+@Composable
+private fun Stepper(stage: Stage, pickup: String?) {
+    val labels = OrderView.stepLabels(pickup)
+    val current = OrderView.stepIndex(stage)
+    val allDone = stage == Stage.COMPLETED
+    val summary = "Tahap pesanan: ${labels[current]}, langkah ${current + 1} dari ${labels.size}"
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { contentDescription = summary },
+    ) {
+        labels.forEachIndexed { i, label ->
+            val reached = i <= current
+            val done = i < current || allDone
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(3.dp)
+                            .background(if (i == 0) Color.Transparent else if (reached) BnbColors.Olive else BnbColors.Line),
+                    )
+                    Box(
+                        Modifier
+                            .size(22.dp)
+                            .background(
+                                when {
+                                    done -> BnbColors.Olive
+                                    i == current -> BnbColors.Orange
+                                    else -> BnbColors.Line
+                                },
+                                CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (done) {
+                            Text("\u2713", color = BnbColors.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        } else if (i == current) {
+                            Box(Modifier.size(8.dp).background(BnbColors.White, CircleShape))
+                        }
+                    }
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(3.dp)
+                            .background(
+                                if (i == labels.lastIndex) Color.Transparent
+                                else if (i < current) BnbColors.Olive else BnbColors.Line,
+                            ),
+                    )
+                }
+                Text(
+                    label,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = if (i == current) FontWeight.Bold else FontWeight.Normal,
+                    color = if (reached) BnbColors.Dark else BnbColors.Muted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 5.dp),
+                )
+            }
+        }
+    }
+}

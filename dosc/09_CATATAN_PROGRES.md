@@ -18,7 +18,7 @@
 - [~] F4 Shell UI & beranda (kode ditulis, menunggu CI + cek di HP)
 - [~] F5 Menu & katalog (kode ditulis, menunggu CI + cek di HP)
 - [~] F6 Keranjang & checkout (6a ☑ 6b ☑ 6c ☑ 6d ☑ kode ditulis; menunggu CI + cek di HP + checkpoint pesanan sungguhan)
-- [ ] F7 Pesanan, notifikasi, ulasan
+- [~] F7 Pesanan, notifikasi, ulasan (kode ditulis; menunggu CI + cek di HP + checkpoint ubah status lewat admin web)
 - [ ] F8 Realtime & latar belakang
 - [ ] F9 Poles Liquid Glass
 - [ ] F10 QA kompatibilitas
@@ -52,15 +52,33 @@ Laporkan hasil ke chat berikutnya sebelum lanjut Fase 7.
 - F6: 413 (bukti > batas server) → bukti dikompres ulang otomatis ke ≤ 900 KB dari foto yang sama (sekali), pengguna menekan PESAN SEKARANG lagi. Bila gagal, pesan server ditampilkan apa adanya.
 - F6: tidak ada fallback "gambar QRIS gagal dimuat" seperti web, karena gambar dibundel di `res/drawable-nodpi/qris.webp` (lossless dari `qris.png` web). Ganti file itu bila QRIS toko berubah.
 - F6: izin `WRITE_EXTERNAL_STORAGE` hanya sampai API 28 (simpan QRIS ke galeri). Android 10+ memakai MediaStore tanpa izin.
-- F6: notifikasi awal "Menunggu Konfirmasi" yang di web dibuat saat `addOrder` BELUM dibuat; ikut Fase 7 bersama sheet notifikasi, `StatusSync`, dan tab Pesanan.
+- F6 → F7: notifikasi awal "Menunggu Konfirmasi" kini dibuat `StatusSync.onOrderPlaced` (hanya di dalam app, tanpa notifikasi sistem). Pesanan F6 yang dibuat sebelum F7 tidak mendapat notifikasi awal (sengaja, agar tidak muncul terlambat).
 - F6: file baru tanpa tes (sesuai instruksi): `ProofImage`, `QrisSaver`, `domain/Checkout.kt`, `CheckoutState`. Tes untuk `Checkout` (validasi, ringkasan, request) mudah ditambah bila diminta.
 - Kotlin mendukung komentar BERSARANG: jangan menulis `/*` (mis. `/api/*`) di dalam komentar `/** ... */`. Tulis `/api/...`.
 - Font Poppins belum dibundel (pakai font sistem). Tambahkan file font ke `res/font/` lalu pasang di `Type.kt` (tak bisa diunduh dari sisi Claude tanpa jaringan).
 - NightLock memakai jam perangkat. Web mengoreksi dengan header `Date` server; belum diport (jam HP meleset bisa membuka/menutup kunci salah).
 - Tab bar belum blur sungguhan & belum bisa digeser (Fase 9). Intro goo juga Fase 9.
-- Sheet notifikasi masih dasar: belum ada waktu relatif & ketuk-untuk-buka-pesanan (Fase 7).
 - Teks "Cara Pesan" memakai tangkapan layar versi web (gambar lama); ganti dengan tangkapan layar aplikasi bila sudah mau.
 - `Dp.toPx()` hanya bisa di scope Density (DrawScope, `drawBehind`, `with(density)`). Blok transform `withTransform({ ... })` BUKAN scope Density: hitung nilainya di luar.
 - Log CI sangat panjang (±74 rb baris) karena D8 di AGP 8.13.0 tidak paham metadata Kotlin 2.3 dan mencetak stack trace per class `kotlinx.serialization`. Hanya peringatan. Hilang bila AGP dinaikkan (tunggu keputusan pemilik, aturan "jangan ubah versi di tengah jalan").
 - F5: tambah ke keranjang dari ProductSheet menutup sheet dulu agar toast terlihat (web membiarkan sheet terbuka).
 - F5: refresh 30 dtk berjalan selama app terlihat (seperti web), bukan hanya saat tab Menu terbuka.
+
+| 2026-11-30 | F7 | Menunggu CI | `StatusLogic` (port applyStatus, murni) + `StatusSync` (RPC get_orders_status, satu sinkron pada satu waktu, notifikasi dedup, refresh katalog bila ada yang selesai), pemicu: ON_START + tiap 30 dtk (MainActivity, selama app terlihat), koneksi pulih (`ConnectivityWatcher`, registerNetworkCallback API 21+), setelah pesanan dibuat, saat membuka tab Pesanan. Tab Pesanan (`OrdersScreen`: kartu, stepper 4 tahap, status asli bila tahap tak dikenal, tombol Beri/Ubah Penilaian), `ReviewSheet` (bintang wajib, komentar ≤500, muat ulasan per pesanan, pesan error diterjemahkan), `NotifSheet` (waktu relatif, ketuk → tab Pesanan), `SystemNotifier` (channel `order_status`, PendingIntent FLAG_IMMUTABLE → tab Pesanan, tanpa nama/kelas), izin POST_NOTIFICATIONS diminta kontekstual setelah pesanan pertama (menunggu app di depan). **Sesuai instruksi pemilik: tidak ada tes baru & tidak ada build/tes dijalankan di sisi Claude.** |
+
+## Checkpoint F7 (tugas pemilik)
+1. CI hijau, pasang APK.
+2. Buat satu pesanan → tab Pesanan menampilkan kartu "Menunggu konfirmasi"; lonceng punya badge 1; di Android 13+ dialog izin notifikasi muncul **setelah** kembali dari WhatsApp (hanya sekali).
+3. Ubah status pesanan lewat admin web → dalam ≤30 dtk (app terbuka) stepper maju, lonceng bertambah, notifikasi sistem muncul; ketuk notifikasi sistem → app terbuka di tab Pesanan (uji juga saat app benar-benar ditutup).
+4. Tandai pesanan Selesai di admin → tombol "Beri Penilaian" muncul; kirim bintang+komentar; buka lagi → tombol jadi "Ubah Penilaian" dan isi lama terisi.
+5. Matikan internet lalu nyalakan lagi → status tersinkron tanpa menunggu 30 dtk. Tolak izin notifikasi → app tetap jalan, notifikasi dalam app tetap ada.
+Laporkan hasil ke chat berikutnya sebelum lanjut Fase 8.
+
+## Bug / utang teknis F7
+- Notifikasi sistem hanya muncul saat app terlihat (polling berhenti di latar). Saat app ditutup/di latar: Fase 8 (WorkManager ≥15 mnt, tanpa FCM, bisa terlambat karena Doze).
+- Notifikasi sistem juga muncul saat app sedang di depan (tidak ada deteksi foreground tanpa dependensi tambahan); in-app badge tetap sebagai sumber utama.
+- Tidak ada petunjuk "aktifkan notifikasi" bila izin ditolak permanen (belum diminta di spesifikasi).
+- Konfigurasi realtime (URL + anon key) disimpan di memori tanpa kedaluwarsa: bila kunci diputar di server, app perlu dibuka ulang (invalidate belum dipicu oleh 401/403).
+- `ui/tabs/TabScreens.kt` kini hanya berisi komentar (unzip tidak bisa menghapus file); aman dihapus dari repo.
+- Pencocokan produk untuk pesanan lama tanpa `productId` memakai nama produk/cartName (case-insensitive); bila tak cocok, item tak bisa dinilai.
+- F7: file baru tanpa tes (sesuai instruksi): `StatusLogic`, `StatusSync`, `ReviewRules`, `OrderView`, `TimeText`, `NotifPermission`. Semuanya murni/mudah dites bila diminta.
