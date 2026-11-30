@@ -13,6 +13,19 @@ val apiBaseUrl: String = (findProperty("API_BASE_URL") as String?)
     ?: "https://bnb33.vercel.app"
 val appVersionCode: Int = (findProperty("VERSION_CODE") as String?)?.toIntOrNull() ?: 1
 
+// ---- Penandatanganan APK release ----
+// Kredensial dibaca dari -P... atau variabel lingkungan (diisi workflow dari GitHub Secrets).
+// Bila tidak lengkap, build release tetap jalan dan ditandatangani kunci debug (untuk uji saja).
+fun signingValue(name: String): String? =
+    (findProperty(name) as String?)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(name)?.takeIf { it.isNotBlank() }
+
+val releaseKeystore = signingValue("KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
+val releaseStorePassword = signingValue("KEYSTORE_PASSWORD")
+val releaseKeyAlias = signingValue("KEY_ALIAS")
+val releaseKeyPassword = signingValue("KEY_PASSWORD") ?: releaseStorePassword
+val hasReleaseSigning = releaseKeystore != null && releaseStorePassword != null && releaseKeyAlias != null
+
 android {
     namespace = "com.bnbcemilan.app"
     compileSdk = 36
@@ -37,10 +50,26 @@ android {
         isCoreLibraryDesugaringEnabled = true
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false // diaktifkan di Fase 11
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 

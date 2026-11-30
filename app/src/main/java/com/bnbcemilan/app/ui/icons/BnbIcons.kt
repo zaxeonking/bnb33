@@ -75,6 +75,36 @@ object BnbIcons {
             "M10.3 21a1.94 1.94 0 0 0 3.4 0")
     }
 
+    val Search: ImageVector by lazy {
+        stroke("Search", 2.2f,
+            "M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0",
+            "M21 21l-4.3-4.3")
+    }
+
+    val Close: ImageVector by lazy {
+        stroke("Close", 2.4f,
+            "M6 6l12 12",
+            "M18 6 6 18")
+    }
+
+    val Chevron: ImageVector by lazy {
+        stroke("Chevron", 2.8f,
+            "M9 5.5 15.5 12 9 18.5")
+    }
+
+    val Flame: ImageVector by lazy {
+        stroke("Flame", 2.0f,
+            "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z")
+    }
+
+    val Grid: ImageVector by lazy {
+        stroke("Grid", 2.0f,
+            "M4 4h6v6H4z",
+            "M14 4h6v6h-6z",
+            "M4 14h6v6H4z",
+            "M14 14h6v6h-6z")
+    }
+
     val Arrow: ImageVector by lazy {
         stroke("Arrow", 2.6f,
             "M5 12h14M13 6l6 6-6 6")

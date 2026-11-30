@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.bnbcemilan.app.core.Money
 import com.bnbcemilan.app.domain.MenuRules
 import com.bnbcemilan.app.domain.model.Product
+import com.bnbcemilan.app.ui.icons.BnbIcons
 import com.bnbcemilan.app.ui.theme.BnbColors
 
 internal val CardShape = RoundedCornerShape(18.dp)
@@ -171,16 +173,16 @@ fun BestSellerBadge(modifier: Modifier = Modifier) {
     Row(
         modifier
             .shadow(3.dp, shape, ambientColor = BnbColors.Orange, spotColor = BnbColors.Orange)
-            .background(Brush.linearGradient(listOf(Color(0xFFFBBF24), BnbColors.Orange)), shape)
+            .background(BnbColors.Orange, shape)
             .padding(start = 7.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text("🔥", fontSize = 9.sp, lineHeight = 12.sp)
+        Icon(BnbIcons.Flame, contentDescription = null, tint = BnbColors.White, modifier = Modifier.size(11.dp))
         Text(
             "BEST SELLER",
             fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 0.6.sp, color = Color(0xFF3B2410), maxLines = 1,
+            letterSpacing = 0.6.sp, color = BnbColors.White, maxLines = 1,
         )
     }
 }

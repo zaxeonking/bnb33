@@ -57,24 +57,64 @@ fun AppHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (!isHome) {
+        if (isHome) {
+            val logoShape = CircleShape
+            Box(
+                Modifier
+                    .size(60.dp)
+                    .shadow(4.dp, logoShape, clip = false, ambientColor = Color(0x302D2D2D), spotColor = Color(0x302D2D2D))
+                    .background(BnbColors.Cream, logoShape)
+                    .border(1.dp, BnbColors.Line, logoShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.logo),
+                    contentDescription = "BnB Cemilan",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(46.dp),
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                // Sapaan tanpa emoji: "Selamat pagi, Sobat Cemilan! 👋" -> "Selamat pagi,"
+                Text(
+                    text = greeting.substringBefore(',').trim() + ",",
+                    fontSize = 13.sp,
+                    color = BnbColors.Muted,
+                    maxLines = 1,
+                )
+                Text(
+                    text = "Sobat Cemilan!",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 20.sp,
+                    lineHeight = 24.sp,
+                    color = BnbColors.OliveDeep,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "Mau jajan apa hari ini?",
+                    fontSize = 12.sp,
+                    color = BnbColors.Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else {
             Image(
                 painter = painterResource(R.drawable.logo),
                 contentDescription = "BnB Cemilan",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.height(48.dp).aspectRatio(492f / 512f),
             )
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = greeting,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = if (isHome) 14.sp else 13.sp,
-                color = BnbColors.Dark,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (!isHome) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = greeting,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                    color = BnbColors.Dark,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     text = "Mau jajan apa hari ini?",
                     fontSize = 12.sp,

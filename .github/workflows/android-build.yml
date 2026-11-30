@@ -48,13 +48,50 @@ jobs:
           yes | "$SDKM" --licenses > /dev/null || true
           "$SDKM" "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
 
-      - name: Build debug APK + tes unit
+      - name: Siapkan keystore penandatangan
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            {
+              echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks"
+              echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "KEY_ALIAS=$KEY_ALIAS"
+              echo "KEY_PASSWORD=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            } >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Secrets keystore belum diisi - APK ditandatangani kunci debug (tidak untuk rilis)."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build release APK (bertanda tangan) + tes unit
         id: build
         run: |
           set -o pipefail
-          gradle --no-daemon assembleDebug testDebugUnitTest --stacktrace \
+          gradle --no-daemon assembleRelease testDebugUnitTest --stacktrace \
             -PAPI_BASE_URL="$API_BASE_URL" \
             -PVERSION_CODE="${{ github.run_number }}" 2>&1 | tee build.log
+
+      - name: Verifikasi tanda tangan APK
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee sign.log
+          {
+            echo "### Tanda tangan APK"
+            echo '```'
+            grep -E "Verifies|Number of signers|SHA-256" sign.log || true
+            echo '```'
+            if [ "${{ steps.signing.outputs.signed }}" != "true" ]; then
+              echo "Peringatan: ditandatangani kunci debug karena secrets keystore belum diisi."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Lint (tidak menggagalkan build)
         continue-on-error: true
@@ -87,7 +124,7 @@ jobs:
         run: |
           {
             echo "## Build berhasil"
-            echo "APK diunggah ke tab **Releases** (tag debug-latest)."
+            echo "APK release bertanda tangan diunggah ke tab **Releases** (tag latest)."
             echo "Server: \`${API_BASE_URL:-https://bnb33.vercel.app (default)}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -96,17 +133,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
-          NAME="BnB-Cemilan-debug-build${{ github.run_number }}.apk"
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          NAME="BnB-Cemilan-build${{ github.run_number }}.apk"
           cp "$APK" "$NAME"
-          TAG="debug-latest"
+          TAG="latest"
           # Satu release bergulir: hapus yang lama supaya tidak menumpuk
           gh release delete "$TAG" --cleanup-tag --yes || true
+          gh release delete debug-latest --cleanup-tag --yes || true
           gh release create "$TAG" "$NAME" \
             --target "${{ github.sha }}" \
-            --prerelease \
-            --title "Debug build #${{ github.run_number }}" \
-            --notes "APK debug otomatis dari commit ${{ github.sha }} (run #${{ github.run_number }})."
+            --title "Build #${{ github.run_number }}" \
+            --notes "APK release bertanda tangan dari commit ${{ github.sha }} (run #${{ github.run_number }})."
           URL=$(gh release view "$TAG" --json url --jq .url)
           echo "APK: $URL" >> "$GITHUB_STEP_SUMMARY"
           echo "Unduh APK di: $URL"
@@ -120,6 +157,7 @@ jobs:
           path: |
             build.log
             lint.log
+            sign.log
             app/build/reports/tests/**
             app/build/reports/lint-results-debug.html
           if-no-files-found: ignore

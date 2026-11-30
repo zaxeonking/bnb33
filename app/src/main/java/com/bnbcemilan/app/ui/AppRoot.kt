@@ -161,6 +161,13 @@ fun AppRoot(container: AppContainer) {
                 stateHolder.SaveableStateProvider(tab.name) {
                     when (tab) {
                         AppTab.HOME -> HomeScreen(
+                            state = catalog,
+                            onRetry = { scope.launch { container.catalogRepo.refresh() } },
+                            addToCart = { productId, optionId ->
+                                container.cartStore.add(container.catalogRepo.state.value.catalog, productId, optionId)
+                            },
+                            loadReviews = { id -> container.api.getReviewsByProduct(id) },
+                            showToast = { toast.show(it) },
                             onOpenMenu = { tab = AppTab.MENU },
                             bottomSpace = bottomSpace,
                         )
