@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -186,36 +188,38 @@ fun ProductSheet(
                     }
                 }
 
-                // Satu kartu per grup variasi.
-                groups.forEachIndexed { gi, g ->
+                // Satu kartu untuk semua grup variasi + jumlah.
+                if (groups.isNotEmpty() || !product.isSold) {
                     SheetCard {
-                        Text(
-                            if (multi) g.title else VariantPick.title(product) + ":",
-                            fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark,
-                            modifier = Modifier.padding(bottom = 10.dp),
-                        )
-                        FlowRow(
-                            Modifier.fillMaxWidth().selectableGroup(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            g.options.forEach { o ->
-                                VariantChip(
-                                    option = o,
-                                    selected = selected.getOrNull(gi) == o.id,
-                                    onSelect = { if (gi < selected.size) selected[gi] = o.id },
-                                )
+                        groups.forEachIndexed { gi, g ->
+                            if (gi > 0) Spacer(Modifier.height(16.dp))
+                            Text(
+                                if (multi) g.title else VariantPick.title(product) + ":",
+                                fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark,
+                                modifier = Modifier.padding(bottom = 10.dp),
+                            )
+                            FlowRow(
+                                Modifier.fillMaxWidth().selectableGroup(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                g.options.forEach { o ->
+                                    VariantChip(
+                                        option = o,
+                                        selected = selected.getOrNull(gi) == o.id,
+                                        onSelect = { if (gi < selected.size) selected[gi] = o.id },
+                                    )
+                                }
                             }
                         }
-                    }
-                }
-
-                if (!product.isSold) {
-                    SheetCard(horizontalAlignment = Alignment.CenterHorizontally) {
-                        QtyStepper(
-                            qty = qty,
-                            onChange = { qty = it.coerceIn(1, StoreConfig.MAX_QTY) },
-                        )
+                        if (!product.isSold) {
+                            if (groups.isNotEmpty()) Spacer(Modifier.height(16.dp))
+                            QtyStepper(
+                                qty = qty,
+                                onChange = { qty = it.coerceIn(1, StoreConfig.MAX_QTY) },
+                                modifier = Modifier.align(Alignment.CenterHorizontally),
+                            )
+                        }
                     }
                 }
 

@@ -400,13 +400,13 @@ private fun CartLineCard(
                 Column(Modifier.weight(1f)) {
                     Text(
                         line.name,
-                        fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 19.sp, color = BnbColors.Dark,
+                        fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 22.sp, color = BnbColors.Dark,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     if (line.variantLabel.isNotEmpty()) {
                         Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Icon(BnbIcons.Star, contentDescription = null, tint = BnbColors.Orange, modifier = Modifier.size(11.dp))
-                            Text(line.variantLabel, fontSize = 12.sp, color = BnbColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(line.variantLabel, fontSize = 14.sp, color = BnbColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -423,10 +423,10 @@ private fun CartLineCard(
                 Column {
                     Text(
                         Money.formatRp(line.subtotal),
-                        fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = BnbColors.OliveDeep, maxLines = 1,
+                        fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = BnbColors.OliveDeep, maxLines = 1,
                     )
                     if (line.qty > 1) {
-                        Text("${Money.formatRp(line.unitPrice)} / item", fontSize = 11.5.sp, color = BnbColors.Muted, maxLines = 1)
+                        Text("${Money.formatRp(line.unitPrice)} / item", fontSize = 13.sp, color = BnbColors.Muted, maxLines = 1)
                     }
                 }
                 QtyStepper(line, onInc, onDec)
@@ -447,7 +447,7 @@ private fun QtyStepper(line: CartLine, onInc: (String) -> Unit, onDec: (String) 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StepperButton(BnbIcons.Minus, "Kurangi") { onDec(line.key) }
-        Text(line.qty.toString(), fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.width(30.dp))
+        Text(line.qty.toString(), fontWeight = FontWeight.Bold, fontSize = 17.sp, textAlign = TextAlign.Center, modifier = Modifier.width(30.dp))
         StepperButton(BnbIcons.Plus, "Tambah") { onInc(line.key) }
     }
 }

@@ -26,4 +26,10 @@ class NavRulesTest {
         assertEquals(AppTab.HOME, AppTab.fromName("XYZ"))
         assertEquals(AppTab.CART, AppTab.fromName("CART"))
     }
+
+    @Test fun arahTransisiSearahUrutanTab() {
+        assertEquals(1, NavRules.direction(AppTab.HOME, AppTab.CART))
+        assertEquals(-1, NavRules.direction(AppTab.ORDERS, AppTab.MENU))
+        assertEquals(0, NavRules.direction(AppTab.MENU, AppTab.MENU))
+    }
 }

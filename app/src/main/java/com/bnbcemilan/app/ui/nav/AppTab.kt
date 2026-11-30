@@ -17,4 +17,11 @@ enum class AppTab(val label: String) {
 object NavRules {
     fun interceptsBack(current: AppTab): Boolean = current != AppTab.HOME
     fun backTarget(current: AppTab): AppTab = AppTab.HOME
+
+    /** Arah transisi: +1 bila tujuan di kanan tab asal, -1 di kiri, 0 bila sama. */
+    fun direction(from: AppTab, to: AppTab): Int = when {
+        to.ordinal > from.ordinal -> 1
+        to.ordinal < from.ordinal -> -1
+        else -> 0
+    }
 }

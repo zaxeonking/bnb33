@@ -92,14 +92,14 @@ fun ProductCard(
             ) {
                 Text(
                     product.name,
-                    fontSize = if (compact) 13.sp else 14.sp, lineHeight = if (compact) 17.sp else 18.sp,
+                    fontSize = if (compact) 15.sp else 16.sp, lineHeight = if (compact) 20.sp else 21.sp,
                     fontWeight = FontWeight.SemiBold, color = BnbColors.Dark,
                     maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(dim),
                 )
                 if (product.desc.isNotEmpty()) {
                     Text(
                         product.desc,
-                        fontSize = if (compact) 11.sp else 12.sp, lineHeight = if (compact) 15.sp else 17.sp, color = BnbColors.Muted,
+                        fontSize = if (compact) 13.sp else 14.sp, lineHeight = if (compact) 18.sp else 19.sp, color = BnbColors.Muted,
                         maxLines = if (compact) 2 else 3, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 3.dp).alpha(dim),
                     )
@@ -113,7 +113,7 @@ fun ProductCard(
                 ) {
                     Text(
                         Money.formatRp(product.price),
-                        fontSize = if (compact) 14.sp else 15.sp, fontWeight = FontWeight.Bold, color = BnbColors.Olive,
+                        fontSize = if (compact) 16.sp else 17.sp, fontWeight = FontWeight.Bold, color = BnbColors.Olive,
                         textDecoration = if (sold) TextDecoration.LineThrough else null,
                         modifier = Modifier.weight(1f).alpha(dim),
                         maxLines = 1,
@@ -179,11 +179,11 @@ private fun MetaRow(p: Product, onOpen: () -> Unit, compact: Boolean) {
     Text(
         text,
         inlineContent = mapOf(
-            STAR_ID to InlineTextContent(Placeholder(12.sp, 12.sp, PlaceholderVerticalAlign.TextCenter)) {
+            STAR_ID to InlineTextContent(Placeholder(14.sp, 14.sp, PlaceholderVerticalAlign.TextCenter)) {
                 Icon(BnbIcons.StarFilled, contentDescription = null, tint = BnbColors.Orange, modifier = Modifier.fillMaxSize())
             },
         ),
-        fontSize = if (compact) 11.sp else 11.5.sp, lineHeight = 15.sp, color = BnbColors.Muted,
+        fontSize = if (compact) 13.sp else 13.5.sp, lineHeight = 18.sp, color = BnbColors.Muted,
         modifier = Modifier
             .padding(top = if (compact) 2.dp else 6.dp)
             .clickable(onClick = onOpen)
@@ -205,7 +205,7 @@ fun BestSellerBadge(modifier: Modifier = Modifier) {
         Icon(BnbIcons.Flame, contentDescription = null, tint = BnbColors.White, modifier = Modifier.size(11.dp))
         Text(
             "BEST SELLER",
-            fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.ExtraBold,
+            fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.ExtraBold,
             letterSpacing = 0.6.sp, color = BnbColors.White, maxLines = 1,
         )
     }

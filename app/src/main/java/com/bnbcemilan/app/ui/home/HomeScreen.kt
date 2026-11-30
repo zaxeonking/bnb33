@@ -126,6 +126,8 @@ fun HomeScreen(
     loadReviews: suspend (String) -> List<ProductReview>,
     showToast: (String) -> Unit,
     onOpenMenu: () -> Unit,
+    onOpenCategory: (String) -> Unit,
+    onOpenSearch: () -> Unit,
     bottomSpace: Dp,
     modifier: Modifier = Modifier,
 ) {
@@ -184,6 +186,8 @@ fun HomeScreen(
                         onSelect = { category = it },
                         onRetry = onRetry,
                         onOpenMenu = onOpenMenu,
+                        onOpenCategory = onOpenCategory,
+                        onOpenSearch = onOpenSearch,
                         onOpenProduct = { detailId = it },
                         onAdd = { handleAdd(it) },
                     )
@@ -227,8 +231,8 @@ fun HomeScreen(
 // ------------------------------------------------------------------ Menu di beranda
 
 private const val HOME_MAX_ITEMS = 4
-private val HomeCardWidth = 148.dp
-private val HomeCardHeight = 172.dp
+private val HomeCardWidth = 176.dp
+private val HomeCardHeight = 218.dp
 
 @Composable
 private fun HomeMenu(
@@ -240,13 +244,14 @@ private fun HomeMenu(
     onSelect: (String) -> Unit,
     onRetry: () -> Unit,
     onOpenMenu: () -> Unit,
+    onOpenCategory: (String) -> Unit,
+    onOpenSearch: () -> Unit,
     onOpenProduct: (String) -> Unit,
     onAdd: (String) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().widthIn(max = 1200.dp).padding(top = 4.dp)) {
         HomeSearch(
-            value = query,
-            onChange = onQuery,
+            onClick = onOpenSearch,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         )
         HomeChips(
@@ -278,16 +283,16 @@ private fun HomeMenu(
             }
             view is MenuView.Sections -> view.sections.forEach { section ->
                 if (section.products.isNotEmpty()) {
-                    HomeSection(section, if (query.isBlank()) HOME_MAX_ITEMS else Int.MAX_VALUE, onOpenMenu, onOpenProduct, onAdd)
+                    HomeSection(section, if (query.isBlank()) HOME_MAX_ITEMS else Int.MAX_VALUE, { onOpenCategory(section.id) }, onOpenProduct, onAdd)
                 }
             }
         }
     }
 }
 
+/** Kolom cari di Beranda hanya pintu: ketuk langsung membuka tab Menu dengan kolom cari aktif. */
 @Composable
-private fun HomeSearch(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    val focus = LocalFocusManager.current
+private fun HomeSearch(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(999.dp)
     Row(
         modifier
@@ -295,36 +300,14 @@ private fun HomeSearch(value: String, onChange: (String) -> Unit, modifier: Modi
             .height(50.dp)
             .background(BnbColors.White, shape)
             .border(1.5.dp, BnbColors.Line, shape)
+            .clip(shape)
+            .clickable(role = Role.Button, onClickLabel = "Buka pencarian menu", onClick = onClick)
             .padding(start = 16.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(BnbIcons.Search, contentDescription = null, tint = BnbColors.Muted, modifier = Modifier.size(20.dp))
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (value.isEmpty()) Text("Cari makanan favoritmu...", fontSize = 15.sp, color = BnbColors.Muted, maxLines = 1)
-            BasicTextField(
-                value = value,
-                onValueChange = { onChange(it.take(60)) },
-                singleLine = true,
-                textStyle = TextStyle(fontSize = 15.sp, color = BnbColors.Dark),
-                cursorBrush = SolidColor(BnbColors.Orange),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Cari makanan" },
-            )
-        }
-        if (value.isNotEmpty()) {
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button) { onChange("") }
-                    .semantics { contentDescription = "Hapus pencarian" },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(BnbIcons.Close, contentDescription = null, tint = BnbColors.Muted, modifier = Modifier.size(18.dp))
-            }
-        }
+        Text("Cari makanan favoritmu...", fontSize = 15.sp, color = BnbColors.Muted, maxLines = 1)
     }
 }
 

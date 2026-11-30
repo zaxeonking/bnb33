@@ -1,6 +1,17 @@
 package com.bnbcemilan.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +25,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import com.bnbcemilan.app.ui.cart.CartStep
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +53,8 @@ import com.bnbcemilan.app.ui.nav.AppTab
 import com.bnbcemilan.app.ui.nav.BnbTabBar
 import com.bnbcemilan.app.ui.nav.NavRules
 import com.bnbcemilan.app.ui.nav.TabBarSpace
+import com.bnbcemilan.app.ui.nav.TabDrag
+import com.bnbcemilan.app.ui.components.rememberReducedMotion
 import com.bnbcemilan.app.ui.notif.NotifSheet
 import com.bnbcemilan.app.ui.overlay.IntroOverlay
 import com.bnbcemilan.app.ui.overlay.NightLockOverlay
@@ -72,12 +87,15 @@ fun AppRoot(container: AppContainer) {
     val navRequest by container.navRequests.collectAsState()
     val cartCount = remember(cart) { CartRules.count(cart) }
 
+    var menuCategoryRequest by remember { mutableStateOf<String?>(null) }
+    var menuFocusSearch by remember { mutableStateOf(false) }
     var tab by rememberSaveable(stateSaver = androidx.compose.runtime.saveable.Saver<AppTab, String>(
         save = { it.name },
         restore = { AppTab.fromName(it) },
     )) { mutableStateOf(AppTab.HOME) }
     var showNotif by rememberSaveable { mutableStateOf(false) }
     val stateHolder = rememberSaveableStateHolder()
+    val reducedMotion = rememberReducedMotion()
 
     // Ketukan notifikasi sistem -> pindah tab (MainActivity menaruh permintaannya di container).
     LaunchedEffect(navRequest) {
@@ -150,15 +168,42 @@ fun AppRoot(container: AppContainer) {
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
     ) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            AppHeader(
-                greeting = greeting,
-                unreadCount = unread,
-                onBellClick = { showNotif = true },
-            )
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            // Saat checkout, sapaan di atas disembunyikan; judul "Checkout" milik CartScreen jadi header.
+            val hideHeader = tab == AppTab.CART &&
+                (checkout.step == CartStep.CHECKOUT || checkout.step == CartStep.SKELETON)
+            if (!hideHeader) {
+                AppHeader(
+                    greeting = greeting,
+                    unreadCount = unread,
+                    onBellClick = { showNotif = true },
+                )
+            }
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .then(if (hideHeader) Modifier.statusBarsPadding() else Modifier),
+            ) {
                 // Tiap tab menyimpan state-nya sendiri (scroll, panel terbuka) saat berpindah.
-                stateHolder.SaveableStateProvider(tab.name) {
-                    when (tab) {
+                AnimatedContent(
+                    targetState = tab,
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = {
+                        if (reducedMotion) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            // Searah perpindahan: ke tab di kanan -> halaman baru masuk dari kanan.
+                            val dir = NavRules.direction(initialState, targetState)
+                            (slideInHorizontally(tween(TabDrag.ANIM_MS, easing = FastOutSlowInEasing)) { w -> dir * w / 10 } +
+                                fadeIn(tween(220, delayMillis = 90))) togetherWith
+                                (slideOutHorizontally(tween(TabDrag.ANIM_MS, easing = FastOutSlowInEasing)) { w -> -dir * w / 10 } +
+                                    fadeOut(tween(150))) using SizeTransform(clip = false)
+                        }
+                    },
+                    label = "tabTransition",
+                ) { current ->
+                  stateHolder.SaveableStateProvider(current.name) {
+                    when (current) {
                         AppTab.HOME -> HomeScreen(
                             state = catalog,
                             onRetry = { scope.launch { container.catalogRepo.refresh() } },
@@ -168,6 +213,8 @@ fun AppRoot(container: AppContainer) {
                             loadReviews = { id -> container.api.getReviewsByProduct(id) },
                             showToast = { toast.show(it) },
                             onOpenMenu = { tab = AppTab.MENU },
+                            onOpenCategory = { id -> menuCategoryRequest = id; tab = AppTab.MENU },
+                            onOpenSearch = { menuFocusSearch = true; tab = AppTab.MENU },
                             bottomSpace = bottomSpace,
                         )
                         AppTab.MENU -> MenuScreen(
@@ -179,6 +226,10 @@ fun AppRoot(container: AppContainer) {
                             loadReviews = { id -> container.api.getReviewsByProduct(id) },
                             showToast = { toast.show(it) },
                             bottomSpace = bottomSpace,
+                            requestedCategory = menuCategoryRequest,
+                            onRequestedCategoryHandled = { menuCategoryRequest = null },
+                            focusSearch = menuFocusSearch,
+                            onFocusSearchHandled = { menuFocusSearch = false },
                         )
                         AppTab.CART -> CartScreen(
                             checkout = checkout,
@@ -212,6 +263,7 @@ fun AppRoot(container: AppContainer) {
                             bottomSpace = bottomSpace,
                         )
                     }
+                  }
                 }
             }
         }
@@ -254,7 +306,7 @@ fun AppRoot(container: AppContainer) {
         }
 
         if (showIntro) {
-            IntroOverlay(onFinished = { showIntro = false })
+            IntroOverlay(onFinished = { showIntro = false }, reducedMotion = reducedMotion)
         }
 
         NightLockOverlay(locked = locked, nowTick = tick)

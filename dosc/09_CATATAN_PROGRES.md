@@ -20,7 +20,7 @@
 - [~] F6 Keranjang & checkout (6a ☑ 6b ☑ 6c ☑ 6d ☑ kode ditulis; menunggu CI + cek di HP + checkpoint pesanan sungguhan)
 - [~] F7 Pesanan, notifikasi, ulasan (kode ditulis; menunggu CI + cek di HP + checkpoint ubah status lewat admin web)
 - [ ] F8 Realtime & latar belakang
-- [ ] F9 Poles Liquid Glass
+- [~] F9 Poles Liquid Glass (bagian 1: tab bar geser; bagian 4a: transisi antar tab; sisanya — intro goo, blur, transisi kategori, haptic lain, aksesibilitas — belum)
 - [ ] F10 QA kompatibilitas
 - [ ] F11 Rilis
 
@@ -82,3 +82,6 @@ Laporkan hasil ke chat berikutnya sebelum lanjut Fase 8.
 - `ui/tabs/TabScreens.kt` kini hanya berisi komentar (unzip tidak bisa menghapus file); aman dihapus dari repo.
 - Pencocokan produk untuk pesanan lama tanpa `productId` memakai nama produk/cartName (case-insensitive); bila tak cocok, item tak bisa dinilai.
 - F7: file baru tanpa tes (sesuai instruksi): `StatusLogic`, `StatusSync`, `ReviewRules`, `OrderView`, `TimeText`, `NotifPermission`. Semuanya murni/mudah dites bila diminta.
+
+| 2026-12-01 | F9 (nav) | Menunggu CI | Tab bar geser mengikuti jari: `TabDrag` (aturan murni + `TabDragTest`) dan `BnbTabBar` (pointerInput Initial pass, kunci 8dp, ikon naik keluar kapsul, indikator melar, komit >20% lebar layar atau flick >20dp & >0,5dp/ms, animasi 340ms, boleh lompat >1 tab, haptic ringan saat ikon berganti). Belum dibuild di sisi Claude. |
+| 2026-12-01 | F9 (transisi tab) | Menunggu CI | `AnimatedContent` di `AppRoot`: geser 1/10 lebar + fade searah urutan tab (`NavRules.direction`), 340ms, state tiap tab tetap tersimpan, dimatikan bila animasi sistem = 0. Belum dibuild di sisi Claude. |

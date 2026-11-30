@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Tema peluncur: splash (core-splashscreen, kompatibel Android 6+) -->
+    <!-- Tema peluncur: splash (core-splashscreen, kompatibel Android 6+); ikon dikosongkan, hanya latar krem, logo tampil di IntroOverlay -->
     <style name="Theme.BnbCemilan.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/cream</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/logo</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_empty</item>
         <item name="postSplashScreenTheme">@style/Theme.BnbCemilan</item>
     </style>
 

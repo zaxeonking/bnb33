@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -104,6 +105,12 @@ fun MenuScreen(
     showToast: (String) -> Unit,
     bottomSpace: Dp,
     modifier: Modifier = Modifier,
+    /** Kategori yang diminta dari luar (mis. tombol ">" di Beranda); dipakai sekali lalu dikosongkan. */
+    requestedCategory: String? = null,
+    onRequestedCategoryHandled: () -> Unit = {},
+    /** True bila dibuka dari kolom cari Beranda: kolom cari langsung aktif dan keyboard muncul. */
+    focusSearch: Boolean = false,
+    onFocusSearchHandled: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -119,6 +126,22 @@ fun MenuScreen(
     var category by rememberSaveable { mutableStateOf(MenuRules.ALL_CAT) }
     val safeCategory = menuCategory(category, state.categories, state.bestSellerReady)
     LaunchedEffect(safeCategory) { if (category != safeCategory) category = safeCategory }
+    LaunchedEffect(requestedCategory) {
+        if (requestedCategory != null) {
+            category = requestedCategory
+            query = ""
+            debounced = ""
+            onRequestedCategoryHandled()
+        }
+    }
+
+    val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(focusSearch) {
+        if (focusSearch) {
+            runCatching { searchFocus.requestFocus() }
+            onFocusSearchHandled()
+        }
+    }
 
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -161,6 +184,7 @@ fun MenuScreen(
                 value = query,
                 onChange = { query = it },
                 onSearch = { focus.clearFocus() },
+                focusRequester = searchFocus,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             )
             LazyRow(
@@ -291,7 +315,7 @@ private fun ProductRow(
                 product = p,
                 onOpen = { onOpen(p.id) },
                 onAdd = { onAdd(p.id) },
-                modifier = Modifier.weight(1f).heightIn(min = 172.dp).fillMaxHeight(),
+                modifier = Modifier.weight(1f).heightIn(min = 210.dp).fillMaxHeight(),
                 compact = true,
             )
         }
@@ -300,7 +324,13 @@ private fun ProductRow(
 }
 
 @Composable
-private fun SearchField(value: String, onChange: (String) -> Unit, onSearch: () -> Unit, modifier: Modifier = Modifier) {
+private fun SearchField(
+    value: String,
+    onChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    focusRequester: androidx.compose.ui.focus.FocusRequester,
+    modifier: Modifier = Modifier,
+) {
     val shape = RoundedCornerShape(999.dp)
     Row(
         modifier
@@ -323,7 +353,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, onSearch: () 
                 cursorBrush = SolidColor(BnbColors.Orange),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Cari makanan" },
+                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester).semantics { contentDescription = "Cari makanan" },
             )
         }
         if (value.isNotEmpty()) {
