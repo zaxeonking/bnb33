@@ -1,0 +1,214 @@
+package com.bnbcemilan.app.ui.menu
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.bnbcemilan.app.core.Money
+import com.bnbcemilan.app.domain.MenuRules
+import com.bnbcemilan.app.domain.model.Product
+import com.bnbcemilan.app.ui.theme.BnbColors
+
+internal val CardShape = RoundedCornerShape(18.dp)
+private val SoldRed = Color(0xFFD61F26)
+
+/** Kartu produk (port `cardHtml` + `metaHtml`). Ketuk kartu = detail & ulasan; tombol + = tambah. */
+@Composable
+fun ProductCard(
+    product: Product,
+    onOpen: () -> Unit,
+    onAdd: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val sold = product.isSold
+    val dim = if (sold) 0.38f else 1f
+    Box(
+        modifier
+            .shadow(2.dp, CardShape, clip = false)
+            .background(BnbColors.White, CardShape)
+            .border(1.dp, BnbColors.Line.copy(alpha = 0.6f), CardShape)
+            .clickable(onClick = onOpen, role = Role.Button),
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            if ((product.bestSeller ?: 0) > 0) BestSellerBadge(Modifier.padding(start = 12.dp, top = 10.dp))
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .background(if (sold) Color.White.copy(alpha = 0.55f) else Color.Transparent)
+                    .padding(start = 12.dp, end = 12.dp, top = if ((product.bestSeller ?: 0) > 0) 8.dp else 14.dp, bottom = 12.dp),
+            ) {
+                Text(
+                    product.name,
+                    fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = BnbColors.Dark,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(dim),
+                )
+                if (product.desc.isNotEmpty()) {
+                    Text(
+                        product.desc,
+                        fontSize = 12.sp, lineHeight = 17.sp, color = BnbColors.Muted,
+                        maxLines = 3, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 3.dp).alpha(dim),
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.fillMaxWidth().height(44.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        Money.formatRp(product.price),
+                        fontSize = 15.sp, fontWeight = FontWeight.Bold, color = BnbColors.Olive,
+                        textDecoration = if (sold) TextDecoration.LineThrough else null,
+                        modifier = Modifier.weight(1f).alpha(dim),
+                        maxLines = 1,
+                    )
+                    if (!sold) AddButton(name = product.name, onClick = onAdd)
+                }
+                MetaRow(product, onOpen)
+            }
+        }
+        if (sold) SoldStamp(Modifier.matchParentSize())
+    }
+}
+
+@Composable
+private fun AddButton(name: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Box(
+        Modifier
+            .size(48.dp)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "Tambah $name" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .scale(if (pressed) 0.88f else 1f)
+                .size(40.dp)
+                .shadow(4.dp, CircleShape, ambientColor = BnbColors.Orange, spotColor = BnbColors.Orange)
+                .background(if (pressed) BnbColors.OrangeDeep else BnbColors.Orange, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("+", color = BnbColors.White, fontSize = 24.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+/** "★ 4.9 | 125 terjual" atau "Belum ada rating | 125 terjual". Terjual hanya bila datanya ada. */
+@Composable
+private fun MetaRow(p: Product, onOpen: () -> Unit) {
+    val has = MenuRules.hasRating(p)
+    val rating = if (has) MenuRules.ratingText(p.ratingAvg ?: 0.0) else null
+    val label = "Lihat ulasan ${p.name}" + (if (has) ": rating $rating dari ${p.ratingCount} ulasan" else "")
+    val text = buildAnnotatedString {
+        if (has) {
+            withStyle(SpanStyle(color = BnbColors.Orange)) { append("★ ") }
+            withStyle(SpanStyle(color = BnbColors.Dark, fontWeight = FontWeight.SemiBold)) { append(rating) }
+        } else {
+            append("Belum ada rating")
+        }
+        p.sold?.let {
+            withStyle(SpanStyle(color = BnbColors.Line)) { append("  |  ") }
+            append(Money.soldText(it))
+        }
+    }
+    Text(
+        text,
+        fontSize = 11.5.sp, lineHeight = 15.sp, color = BnbColors.Muted,
+        modifier = Modifier
+            .padding(top = 6.dp)
+            .clickable(onClick = onOpen)
+            .semantics { contentDescription = label },
+    )
+}
+
+@Composable
+fun BestSellerBadge(modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(999.dp)
+    Row(
+        modifier
+            .shadow(3.dp, shape, ambientColor = BnbColors.Orange, spotColor = BnbColors.Orange)
+            .background(Brush.linearGradient(listOf(Color(0xFFFBBF24), BnbColors.Orange)), shape)
+            .padding(start = 7.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text("🔥", fontSize = 9.sp, lineHeight = 12.sp)
+        Text(
+            "BEST SELLER",
+            fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.6.sp, color = Color(0xFF3B2410), maxLines = 1,
+        )
+    }
+}
+
+/** Cap merah miring "SOLD OUT" dengan dua cincin tipis (port .sold-stamp). Cincin digambar, bukan diukur, supaya tinggi kartu tidak berubah. */
+@Composable
+private fun SoldStamp(modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .semantics { contentDescription = "Sold out, belum tersedia" }
+            .drawBehind {
+                val outer = minOf(size.height * 0.84f, size.width * 0.96f) / 2f
+                val inner = minOf(size.height * 0.70f, size.width * 0.82f) / 2f
+                drawCircle(SoldRed.copy(alpha = 0.55f), radius = outer - 1.5.dp.toPx(), style = Stroke(width = 3.dp.toPx()))
+                drawCircle(SoldRed.copy(alpha = 0.4f), radius = inner - 0.75.dp.toPx(), style = Stroke(width = 1.5.dp.toPx()))
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            "SOLD OUT",
+            color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, letterSpacing = 0.7.sp,
+            maxLines = 1,
+            modifier = Modifier
+                .rotate(-14f)
+                .shadow(4.dp, RoundedCornerShape(8.dp), ambientColor = SoldRed, spotColor = SoldRed)
+                .background(SoldRed, RoundedCornerShape(8.dp))
+                .border(2.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+        )
+    }
+}

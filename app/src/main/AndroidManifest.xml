@@ -3,6 +3,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Hanya Android 9 ke bawah: menyimpan gambar QRIS ke galeri (Android 10+ memakai MediaStore tanpa izin) -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
     <!-- Dipakai mulai Fase 7 (Android 13+: diminta secara kontekstual, bukan saat app dibuka) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 

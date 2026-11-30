@@ -43,8 +43,13 @@ import com.bnbcemilan.app.ui.nav.TabBarSpace
 import com.bnbcemilan.app.ui.notif.NotifSheet
 import com.bnbcemilan.app.ui.overlay.IntroOverlay
 import com.bnbcemilan.app.ui.overlay.NightLockOverlay
-import com.bnbcemilan.app.ui.tabs.CartTabPlaceholder
-import com.bnbcemilan.app.ui.tabs.MenuTabPlaceholder
+import com.bnbcemilan.app.ui.cart.CartScreen
+import com.bnbcemilan.app.ui.cart.CheckoutEvent
+import com.bnbcemilan.app.ui.components.WhatsApp
+import androidx.compose.ui.platform.LocalContext
+import com.bnbcemilan.app.ui.menu.MenuScreen
+import com.bnbcemilan.app.ui.components.ToastHost
+import com.bnbcemilan.app.ui.components.ToastState
 import com.bnbcemilan.app.ui.tabs.OrdersTabPlaceholder
 import com.bnbcemilan.app.ui.theme.BnbColors
 import java.time.LocalTime
@@ -78,11 +83,34 @@ fun AppRoot(container: AppContainer) {
             tick = System.currentTimeMillis()
         }
     }
-    val locked = remember(tick) { NightLock.isLocked() }
+    // Server menolak pesanan (403 Night Lock) padahal jam HP belum terkunci: kunci layar sementara.
+    // Kunci paksa kedaluwarsa sendiri; bila masih terkunci di server, pesan berikutnya memicunya lagi.
+    var forcedLockUntil by remember { mutableLongStateOf(0L) }
+    val locked = remember(tick, forcedLockUntil) { NightLock.isLocked() || tick < forcedLockUntil }
     LaunchedEffect(locked) { if (locked) showNotif = false }
 
-    // Muat katalog sekali saat app dibuka (auto-refresh 30 dtk menyusul di Fase 5).
-    LaunchedEffect(Unit) { container.catalogRepo.refresh() }
+    // Katalog dimuat & di-refresh tiap 30 dtk oleh MainActivity selama app terlihat (repeatOnLifecycle STARTED).
+    val toast = remember { ToastState() }
+    val context = LocalContext.current
+    val checkout = container.checkout
+
+    // Kejadian checkout (toast, buka WhatsApp, kunci malam dari server) ditangani di sini karena AppRoot
+    // selalu ada di komposisi, walau pengguna sudah pindah tab saat pesanan selesai dikirim.
+    LaunchedEffect(checkout) {
+        checkout.events.collect { event ->
+            when (event) {
+                is CheckoutEvent.Toast -> toast.show(event.text, event.ms)
+                is CheckoutEvent.OpenWhatsApp -> when (WhatsApp.open(context, event.url, event.receipt)) {
+                    WhatsApp.Outcome.OPENED -> Unit
+                    WhatsApp.Outcome.COPIED ->
+                        toast.show("WhatsApp tidak bisa dibuka. Struk disalin, tempel di WhatsApp.", 4000L)
+                    WhatsApp.Outcome.FAILED ->
+                        toast.show("WhatsApp tidak bisa dibuka. Gunakan tombol di layar berikutnya.", 4000L)
+                }
+                CheckoutEvent.ServerLocked -> forcedLockUntil = System.currentTimeMillis() + SERVER_LOCK_MS
+            }
+        }
+    }
 
     // Intro: sekali per proses, dan tidak diputar bila sedang terkunci malam.
     var showIntro by remember { mutableStateOf(!container.introShown && !NightLock.isLocked()) }
@@ -118,19 +146,34 @@ fun AppRoot(container: AppContainer) {
                             onOpenMenu = { tab = AppTab.MENU },
                             bottomSpace = bottomSpace,
                         )
-                        AppTab.MENU -> MenuTabPlaceholder(
+                        AppTab.MENU -> MenuScreen(
                             state = catalog,
                             onRetry = { scope.launch { container.catalogRepo.refresh() } },
+                            addToCart = { productId, optionId ->
+                                container.cartStore.add(container.catalogRepo.state.value.catalog, productId, optionId)
+                            },
+                            loadReviews = { id -> container.api.getReviewsByProduct(id) },
+                            showToast = { toast.show(it) },
                             bottomSpace = bottomSpace,
                         )
-                        AppTab.CART -> CartTabPlaceholder(bottomSpace)
+                        AppTab.CART -> CartScreen(
+                            checkout = checkout,
+                            catalogState = catalog,
+                            entries = cart,
+                            onInc = { key -> scope.launch { container.cartStore.inc(key) } },
+                            onDec = { key -> scope.launch { container.cartStore.dec(key) } },
+                            onRemove = { key -> scope.launch { container.cartStore.remove(key) } },
+                            onRetryCatalog = { scope.launch { container.catalogRepo.refresh() } },
+                            onGoMenu = { tab = AppTab.MENU },
+                            bottomSpace = bottomSpace,
+                        )
                         AppTab.ORDERS -> OrdersTabPlaceholder(bottomSpace)
                     }
                 }
             }
         }
 
-        if (!imeVisible) {
+        if (!imeVisible && !checkout.keypadOpen) {
             BnbTabBar(
                 selected = tab,
                 cartCount = cartCount,
@@ -144,6 +187,14 @@ fun AppRoot(container: AppContainer) {
                     .padding(horizontal = 12.dp),
             )
         }
+
+        ToastHost(
+            state = toast,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = if (checkout.keypadOpen) 232.dp else if (imeVisible) 16.dp else TabBarSpace + 12.dp),
+        )
 
         if (showNotif) {
             NotifSheet(
@@ -161,3 +212,6 @@ fun AppRoot(container: AppContainer) {
         NightLockOverlay(locked = locked, nowTick = tick)
     }
 }
+
+/** Lama kunci layar paksa setelah server menolak pesanan karena Night Lock (jam HP belum terkunci). */
+private const val SERVER_LOCK_MS = 60_000L

@@ -12,6 +12,7 @@ import com.bnbcemilan.app.data.store.NotifStore
 import com.bnbcemilan.app.data.store.OrderStore
 import com.bnbcemilan.app.data.store.PrefStore
 import com.bnbcemilan.app.data.store.bnbDataStore
+import com.bnbcemilan.app.ui.cart.CheckoutState
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +44,9 @@ class AppContainer(context: Context) {
     val prefStore = PrefStore(dataStore)
 
     val catalogRepo = CatalogRepo(api, cartStore)
+
+    /** State form checkout: di sini (bukan di komposisi) agar selamat dari pindah tab & rotasi layar. */
+    val checkout = CheckoutState(api, cartStore, orderStore, catalogRepo, appScope, appContext)
 
     /** Intro hanya diputar sekali per proses (sama dengan sessionStorage di web). */
     @Volatile
