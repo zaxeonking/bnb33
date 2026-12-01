@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
-import com.bnbcemilan.app.ui.components.ScrollToTopButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -106,8 +104,6 @@ internal fun CheckoutForm(
     LaunchedEffect(total) { checkout.syncCashChoice(total) }
 
     val formScroll = rememberScrollState()
-    val topScope = androidx.compose.runtime.rememberCoroutineScope()
-    val showTop by remember { androidx.compose.runtime.derivedStateOf { formScroll.value > 600 } }
     Box(modifier.fillMaxSize()) {
     Column(
         Modifier
@@ -233,12 +229,6 @@ internal fun CheckoutForm(
             }
         }
     }
-    // Di atas kaki (total + tombol Pesan), bukan di atas tab bar: di Checkout kakinya sudah di atas tab bar.
-    ScrollToTopButton(
-        visible = showTop,
-        onClick = { topScope.launch { formScroll.animateScrollTo(0) } },
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
-    )
     }
 }
 

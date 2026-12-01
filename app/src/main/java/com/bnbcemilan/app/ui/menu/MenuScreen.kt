@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -175,14 +176,6 @@ fun MenuScreen(
         }
         lastFilter = filterKey
     }
-    LaunchedEffect(safeCategory, chips) {
-        // "Semua Menu" dipin di luar LazyRow, jadi indeks di LazyRow = chips tanpa ALL_CAT.
-        val scrollable = chips.filter { it.id != MenuRules.ALL_CAT }
-        val idx = scrollable.indexOfFirst { it.id == safeCategory }
-        if (safeCategory == MenuRules.ALL_CAT) chipState.animateScrollToItem(0)
-        else if (idx >= 0) chipState.animateScrollToItem((idx - 1).coerceAtLeast(0))
-    }
-
     val addedFlash = remember { com.bnbcemilan.app.ui.menu.AddedFlash() }
 
     fun handleAdd(productId: String) {
@@ -441,6 +434,23 @@ private fun ChipRow(
             if (chipState.firstVisibleItemIndex > 0) 1f
             else (chipState.firstVisibleItemScrollOffset / deltaPx).coerceIn(0f, 1f)
         }
+    }
+
+    // Pilih kategori selain "Semua Menu": minimal geser sampai chip "Semua Menu" mengecil jadi ikon,
+    // dan kalau chip terpilih ada di ujung kanan, geser sampai tampil penuh (berhenti di ujung gulir).
+    LaunchedEffect(active, rest, deltaPx) {
+        if (active == MenuRules.ALL_CAT) { chipState.animateScrollToItem(0); return@LaunchedEffect }
+        val idx = rest.indexOfFirst { it.id == active }
+        if (idx < 0) return@LaunchedEffect
+        fun info() = chipState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == idx }
+        if (info() == null) chipState.animateScrollToItem(idx)
+        if (chipState.firstVisibleItemIndex == 0 && chipState.firstVisibleItemScrollOffset < deltaPx) {
+            chipState.animateScrollBy(deltaPx - chipState.firstVisibleItemScrollOffset)
+        }
+        val item = info() ?: return@LaunchedEffect
+        val limit = chipState.layoutInfo.viewportEndOffset - chipState.layoutInfo.afterContentPadding
+        val over = item.offset + item.size - limit
+        if (over > 0) chipState.animateScrollBy(over.toFloat())
     }
 
     Box(Modifier.fillMaxWidth().background(BnbColors.Cream), contentAlignment = Alignment.TopCenter) {

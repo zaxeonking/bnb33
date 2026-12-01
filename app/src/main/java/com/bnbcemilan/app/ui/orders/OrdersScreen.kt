@@ -95,7 +95,7 @@ fun OrdersScreen(
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     com.bnbcemilan.app.ui.components.ResetOnTabLeave { listState.scrollToItem(0) }
     val topScope = androidx.compose.runtime.rememberCoroutineScope()
-    val showTop by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex >= 2 } }
+    val showTop by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex >= 1 || listState.firstVisibleItemScrollOffset > 600 } }
     Box(modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
     // Judul "Pesanan Saya" terkunci di atas; hanya daftar pesanan yang scroll.

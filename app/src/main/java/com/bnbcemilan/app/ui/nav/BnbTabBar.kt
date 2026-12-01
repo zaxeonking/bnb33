@@ -187,10 +187,13 @@ fun BnbTabBar(
                 var dragStart by remember { mutableFloatStateOf(0f) }
                 var dragFinger by remember { mutableFloatStateOf(0f) }
                 val catchUp = remember { Animatable(1f) }
+                // Coroutine "mulai geser" dilacak supaya tidak sempat menyalakan dragging=true SETELAH jari diangkat
+                // (balapan yang membuat indikator nyangkut di posisi geser dan tak pernah kembali).
+                var startJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
                 val blobPx = if (dragging) dragStart + (dragFinger - dragStart) * catchUp.value else blob.value
 
                 // Pindah tab lewat ketukan / tombol Kembali / notifikasi: indikator meluncur ke sana.
-                LaunchedEffect(index, itemPx) {
+                LaunchedEffect(index, itemPx, dragging) {
                     if (!dragging) {
                         val goal = index * itemPx
                         if (blob.targetValue != goal) blob.animateTo(goal, spec)
@@ -228,6 +231,7 @@ fun BnbTabBar(
                                 var hovered = TabDrag.tabAt(startBlob, itemPx, tabs.size)
                                 var lastDx = 0f
                                 var lastBlob = startBlob
+                                var released = false
 
                                 try {
                                 while (true) {
@@ -244,7 +248,8 @@ fun BnbTabBar(
                                                 pressedIndex = -1
                                                 dragStart = startBlob
                                                 dragFinger = fingerBlob(change.position.x, dx)
-                                                scope.launch {
+                                                startJob?.cancel()
+                                                startJob = scope.launch {
                                                     blob.stop()
                                                     catchUp.snapTo(if (grabsOther) 0f else 1f)
                                                     dragging = true
@@ -282,6 +287,8 @@ fun BnbTabBar(
                                                 count = tabs.size,
                                             )
                                             val from = lastBlob
+                                            released = true
+                                            startJob?.cancel()
                                             scope.launch {
                                                 blob.snapTo(from)
                                                 dragging = false
@@ -294,6 +301,18 @@ fun BnbTabBar(
                                 }
                                 } finally {
                                     pressedIndex = -1
+                                    // Gestur berakhir tanpa jari diangkat normal (dibatalkan, tab berpindah, composable
+                                    // dibangun ulang): lepaskan mode geser dan kembalikan indikator ke tab aktif.
+                                    if (locked && !released) {
+                                        val from = lastBlob
+                                        startJob?.cancel()
+                                        scope.launch {
+                                            blob.snapTo(from)
+                                            dragging = false
+                                            val goal = tabs.indexOf(currentSelected) * itemPx
+                                            blob.animateTo(goal, spec)
+                                        }
+                                    }
                                 }
                             }
                         },
