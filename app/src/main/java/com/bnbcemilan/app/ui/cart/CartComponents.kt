@@ -104,7 +104,7 @@ internal fun BnbTextField(
                 focused = it.isFocused
                 onFocusChange(it.isFocused)
             },
-        textStyle = TextStyle(color = BnbColors.Dark, fontSize = 15.sp, lineHeight = 21.sp),
+        textStyle = TextStyle(fontFamily = com.bnbcemilan.app.ui.theme.BnbFontFamily, color = BnbColors.Dark, fontSize = 15.sp, lineHeight = 21.sp),
         cursorBrush = SolidColor(BnbColors.Olive),
         singleLine = singleLine,
         minLines = minLines,

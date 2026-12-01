@@ -239,7 +239,7 @@ fun HomeScreen(
 
 private const val HOME_MAX_ITEMS = 4
 private val HomeCardWidth = 168.dp
-private val HomeCardHeight = 226.dp
+private val HomeCardHeight = 190.dp
 
 @Composable
 private fun HomeMenu(

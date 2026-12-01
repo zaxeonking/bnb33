@@ -62,7 +62,9 @@ fun AppHeader(
                         1f to BnbColors.Olive,
                     )
                 )
-                drawCircle(Color.White.copy(alpha = 0.09f), 90.dp.toPx(), Offset(size.width - 10.dp.toPx(), size.height))
+                // Lingkaran kanan dibuat utuh (tidak terpotong tepi bawah/kanan header).
+                val r = minOf(64.dp.toPx(), size.height / 2f - 6.dp.toPx())
+                drawCircle(Color.White.copy(alpha = 0.09f), r, Offset(size.width - r - 14.dp.toPx(), size.height / 2f))
                 drawCircle(Color.White.copy(alpha = 0.07f), 60.dp.toPx(), Offset(20.dp.toPx(), 0f))
             },
     ) {

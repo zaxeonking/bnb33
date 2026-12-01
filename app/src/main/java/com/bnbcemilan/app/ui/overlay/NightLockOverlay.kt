@@ -244,7 +244,7 @@ private fun CountBox(value: String, label: String) {
             fontWeight = FontWeight.ExtraBold,
             fontSize = 30.sp,
             lineHeight = 33.sp,
-            style = TextStyle(fontFeatureSettings = "tnum"),
+            style = TextStyle(fontFamily = com.bnbcemilan.app.ui.theme.BnbFontFamily, fontFeatureSettings = "tnum"),
         )
         Text(label.uppercase(), color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp, fontWeight = FontWeight.Medium)
     }

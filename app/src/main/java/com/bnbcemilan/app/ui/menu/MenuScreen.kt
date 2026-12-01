@@ -382,7 +382,7 @@ private fun SearchField(
                 value = value,
                 onValueChange = { onChange(it.take(60)) },
                 singleLine = true,
-                textStyle = TextStyle(fontSize = 15.sp, color = BnbColors.Dark),
+                textStyle = TextStyle(fontFamily = com.bnbcemilan.app.ui.theme.BnbFontFamily, fontSize = 15.sp, color = BnbColors.Dark),
                 cursorBrush = SolidColor(BnbColors.Orange),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSearch() }),
