@@ -63,7 +63,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false // diaktifkan di Fase 11
+            // R8: buang kode library yang tidak terpakai + persingkat, dan buang resource tak terpakai.
+            // Ini yang mengecilkan APK dari ±11 MB (dex mentah ±28 MB) ke beberapa MB.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = if (hasReleaseSigning) {
                 signingConfigs.getByName("release")
