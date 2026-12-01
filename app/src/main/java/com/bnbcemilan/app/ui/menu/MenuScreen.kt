@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.gestures.animateScrollBy
+import kotlin.math.roundToInt
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -436,21 +436,14 @@ private fun ChipRow(
         }
     }
 
-    // Pilih kategori selain "Semua Menu": minimal geser sampai chip "Semua Menu" mengecil jadi ikon,
-    // dan kalau chip terpilih ada di ujung kanan, geser sampai tampil penuh (berhenti di ujung gulir).
+    // Pilih kategori selain "Semua Menu" (dari chip atau dari Beranda): chip "Semua Menu" mengecil jadi ikon
+    // dan chip terpilih diletakkan tepat di sampingnya. Untuk chip di ujung kanan gulir mentok lebih dulu
+    // (dibatasi Compose), jadi chip tetap tampak penuh walau tak bisa sampai ke samping ikon.
     LaunchedEffect(active, rest, deltaPx) {
         if (active == MenuRules.ALL_CAT) { chipState.animateScrollToItem(0); return@LaunchedEffect }
         val idx = rest.indexOfFirst { it.id == active }
         if (idx < 0) return@LaunchedEffect
-        fun info() = chipState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == idx }
-        if (info() == null) chipState.animateScrollToItem(idx)
-        if (chipState.firstVisibleItemIndex == 0 && chipState.firstVisibleItemScrollOffset < deltaPx) {
-            chipState.animateScrollBy(deltaPx - chipState.firstVisibleItemScrollOffset)
-        }
-        val item = info() ?: return@LaunchedEffect
-        val limit = chipState.layoutInfo.viewportEndOffset - chipState.layoutInfo.afterContentPadding
-        val over = item.offset + item.size - limit
-        if (over > 0) chipState.animateScrollBy(over.toFloat())
+        chipState.animateScrollToItem(idx, scrollOffset = deltaPx.roundToInt())
     }
 
     Box(Modifier.fillMaxWidth().background(BnbColors.Cream), contentAlignment = Alignment.TopCenter) {

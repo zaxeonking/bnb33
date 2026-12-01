@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -36,8 +37,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -58,6 +64,7 @@ import com.bnbcemilan.app.ui.icons.BnbIcons
 import com.bnbcemilan.app.ui.theme.BnbColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 private val TrackHeight = 60.dp
@@ -72,7 +79,7 @@ private const val COMPLETE_FRACTION = 0.85f
 
 /**
  * Tombol "geser untuk memesan" (gaya video referensi). Bulatan putih bergambar keranjang digeser ke
- * kanan; labelnya memudar mengikuti geseran, bulatan berubah hijau di ujung, lalu jalur berubah menjadi
+ * kanan, keranjang pelan-pelan berubah jadi centang sesuai jarak geseran; labelnya memudar mengikuti geseran, bulatan berubah hijau di ujung, lalu jalur berubah menjadi
  * baris konfirmasi: [Kembali] [centang hijau] [Batal]. Centang hijau = kirim pesanan.
  *
  * [onSlideComplete] dipanggil saat geseran selesai; kembalikan false bila form belum benar (bulatan
@@ -184,7 +191,7 @@ internal fun SlideToOrder(
                         .graphicsLayer { alpha = (1f - progress * 1.6f).coerceIn(0f, 1f) },
                 )
             }
-            val knobColor = lerp(lerp(Color.White, Lime, ((progress - 0.8f) / 0.2f).coerceIn(0f, 1f)), Danger, err)
+            val knobColor = lerp(lerp(Color.White, Lime, ((progress - 0.55f) / 0.35f).coerceIn(0f, 1f)), Danger, err)
             Box(
                 Modifier
                     .align(Alignment.CenterStart)
@@ -223,7 +230,13 @@ internal fun SlideToOrder(
                             .graphicsLayer { rotationZ = shake.value / 9.dp.toPx() * 14f },
                     )
                 } else {
-                    Icon(BnbIcons.Cart, contentDescription = null, tint = BnbColors.Dark, modifier = Modifier.size(26.dp))
+                    // Keranjang berubah pelan-pelan jadi centang mengikuti posisi geseran:
+                    // mulai bergerak sedikit setelah digeser, sudah jadi ✓ utuh di titik selesai.
+                    CartToCheckIcon(
+                        progress = smooth(((progress - 0.06f) / (COMPLETE_FRACTION - 0.06f)).coerceIn(0f, 1f)),
+                        tint = BnbColors.Dark,
+                        modifier = Modifier.size(28.dp),
+                    )
                 }
             }
         }
@@ -277,6 +290,67 @@ internal fun SlideToOrder(
                     onClick = onCancel,
                 )
             }
+        }
+    }
+}
+
+private fun smooth(t: Float): Float = t * t * (3f - 2f * t)
+
+// Garis keranjang (kanvas 24x24, urutan: gagang -> badan -> tepi atas) dan garis centang.
+private val CartLine = listOf(
+    Offset(2f, 3f), Offset(5f, 3f), Offset(6.4f, 9.6f), Offset(7.6f, 15.4f), Offset(8.4f, 16.7f),
+    Offset(9.6f, 17f), Offset(18.2f, 17f), Offset(19.4f, 16.6f), Offset(20f, 15.5f),
+    Offset(22f, 7f), Offset(6f, 7f),
+)
+private val CheckLine = listOf(Offset(5f, 12.5f), Offset(9.5f, 17f), Offset(19f, 7.5f))
+private const val MORPH_POINTS = 48
+
+/** Bagi garis menjadi [n] titik berjarak sama sepanjang garis, supaya dua bentuk bisa dicampur titik demi titik. */
+private fun resample(pts: List<Offset>, n: Int): List<Offset> {
+    val cum = FloatArray(pts.size)
+    for (i in 1 until pts.size) cum[i] = cum[i - 1] + hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
+    val total = cum.last()
+    var seg = 1
+    return List(n) { k ->
+        val d = total * k / (n - 1)
+        while (seg < pts.size - 1 && cum[seg] < d) seg++
+        val span = (cum[seg] - cum[seg - 1]).coerceAtLeast(1e-6f)
+        val t = ((d - cum[seg - 1]) / span).coerceIn(0f, 1f)
+        Offset(
+            pts[seg - 1].x + (pts[seg].x - pts[seg - 1].x) * t,
+            pts[seg - 1].y + (pts[seg].y - pts[seg - 1].y) * t,
+        )
+    }
+}
+
+private val CartMorph by lazy { resample(CartLine, MORPH_POINTS) }
+private val CheckMorph by lazy { resample(CheckLine, MORPH_POINTS) }
+
+/**
+ * Ikon keranjang yang berubah bentuk jadi centang. [progress] 0 = keranjang, 1 = centang.
+ * Badan keranjang dilelehkan titik demi titik ke garis centang, roda mengecil lalu hilang.
+ */
+@Composable
+private fun CartToCheckIcon(progress: Float, tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val k = size.minDimension / 24f
+        val p = progress.coerceIn(0f, 1f)
+        val width = (2.0f + 0.6f * p) * k
+        val path = Path()
+        for (i in 0 until MORPH_POINTS) {
+            val a = CartMorph[i]
+            val b = CheckMorph[i]
+            val x = (a.x + (b.x - a.x) * p) * k
+            val y = (a.y + (b.y - a.y) * p) * k
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(path, tint, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        // Roda: mengecil dan hilang di separuh pertama perubahan.
+        val wheel = (1f - p * 2f).coerceIn(0f, 1f)
+        if (wheel > 0.01f) {
+            val r = 2.2f * k * wheel
+            drawCircle(tint.copy(alpha = wheel), r, Offset(9f * k, 21f * k))
+            drawCircle(tint.copy(alpha = wheel), r, Offset(19f * k, 21f * k))
         }
     }
 }
