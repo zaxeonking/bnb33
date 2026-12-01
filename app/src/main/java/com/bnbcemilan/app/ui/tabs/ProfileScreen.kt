@@ -176,11 +176,8 @@ fun ProfileScreen(
 
                         MiniHistory(orders = orders, onSeeAll = onSeeAllOrders)
 
-                        // Tiga tombol info yang dulu ada di Beranda.
+                        // Tombol info (Kontak Admin, Cara Pesan, Sosial Media, Tim Pengembang).
                         InfoHubButtons(onOpen = onOpenInfo)
-
-                        // Tim pengembang, versi, lapor bug, terima kasih, hak cipta.
-                        DeveloperCard()
                     }
                 }
             }

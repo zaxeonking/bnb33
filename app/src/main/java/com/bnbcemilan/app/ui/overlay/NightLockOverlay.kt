@@ -82,7 +82,6 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.slideInVertically
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
@@ -171,6 +170,8 @@ private fun NightLockContent(opening: Boolean, nowTick: Long) {
     var origin by remember { mutableStateOf(Offset.Zero) }
     var layerSize by remember { mutableStateOf(IntSize.Zero) }
     val keyPos = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    var keyXY by remember { mutableStateOf(Offset.Zero) }
+    var fallJob by remember { mutableStateOf<Job?>(null) }
     val logoScale = remember { Animatable(1f) }
     val sleepAmt by animateFloatAsState(if (sleeping) 1f else 0f, tween(500), label = "logoSleep")
 
@@ -258,18 +259,21 @@ private fun NightLockContent(opening: Boolean, nowTick: Long) {
             logoTaps = 0
             keyActive = true
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            scope.launch {
-                keyPos.snapTo(logoBounds.center - origin)
+            fallJob?.cancel()
+            fallJob = scope.launch {
+                val start = logoBounds.center - origin
+                keyPos.snapTo(start)
+                keyXY = start
                 val rest = Offset(layerSize.width / 2f, layerSize.height - with(density) { 150.dp.toPx() })
                 keyPos.animateTo(
                     rest,
                     if (reduced) tween(1) else spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessLow),
-                )
+                ) { keyXY = value }
             }
         }
     }
     fun onKeyDrop() {
-        val hit = lockBounds.inflate(with(density) { 24.dp.toPx() }).contains(keyPos.value + origin)
+        val hit = lockBounds.inflate(with(density) { 24.dp.toPx() }).contains(keyXY + origin)
         if (hit) {
             keyActive = false
             scope.launch {
@@ -407,23 +411,31 @@ private fun NightLockContent(opening: Boolean, nowTick: Long) {
                 },
         ) {
             if (keyActive) {
-                val half = with(density) { 28.dp.toPx() }
+                val half = with(density) { 36.dp.toPx() }
                 Box(
                     Modifier
-                        .offset { IntOffset((keyPos.value.x - half).roundToInt(), (keyPos.value.y - half).roundToInt()) }
-                        .size(56.dp)
+                        .offset { IntOffset((keyXY.x - half).roundToInt(), (keyXY.y - half).roundToInt()) }
+                        .size(72.dp)
                         .pointerInput(Unit) {
-                            detectDragGestures(
-                                onDrag = { change, drag ->
-                                    change.consume()
-                                    scope.launch { keyPos.snapTo(keyPos.value + drag) }
-                                },
-                                onDragEnd = { onKeyDrop() },
-                            )
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                down.consume()
+                                // Sentuh kunci = hentikan animasi jatuh, lalu ikuti jari.
+                                fallJob?.cancel()
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                do {
+                                    val event = awaitPointerEvent()
+                                    val ch = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    val d = ch.position - ch.previousPosition
+                                    if (d != Offset.Zero) keyXY += d
+                                    ch.consume()
+                                } while (ch.pressed)
+                                onKeyDrop()
+                            }
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("🔑", fontSize = 36.sp, modifier = Modifier.graphicsLayer { rotationZ = -25f })
+                    Text("🔑", fontSize = 40.sp, modifier = Modifier.graphicsLayer { rotationZ = -25f })
                 }
             }
         }

@@ -310,6 +310,14 @@ object BnbIcons {
             "m3.5 7 8.5 6 8.5-6")
     }
 
+    /** Tanda kode "</>" untuk tombol Tim Pengembang. */
+    val Code: ImageVector by lazy {
+        stroke("Code", 2.2f,
+            "m8 7-5 5 5 5",
+            "m16 7 5 5-5 5",
+            "m13.5 4.5-3 15")
+    }
+
     val Instagram: ImageVector by lazy {
         stroke("Instagram", 2.1f,
             "M8.2 3h7.6a5.2 5.2 0 0 1 5.2 5.2v7.6a5.2 5.2 0 0 1 -5.2 5.2h-7.6a5.2 5.2 0 0 1 -5.2 -5.2v-7.6a5.2 5.2 0 0 1 5.2 -5.2z",

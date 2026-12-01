@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -122,7 +123,6 @@ fun ProductCard(
             .clickable(onClick = onOpen, role = Role.Button),
     ) {
         Column(Modifier.fillMaxSize()) {
-            if ((product.bestSeller ?: 0) > 0) BestSellerBadge(Modifier.padding(start = if (compact) 10.dp else 12.dp, top = if (compact) 8.dp else 10.dp))
             Column(
                 Modifier
                     .weight(1f)
@@ -131,7 +131,7 @@ fun ProductCard(
                     .padding(
                         start = if (compact) 10.dp else 12.dp,
                         end = if (compact) 10.dp else 12.dp,
-                        top = if ((product.bestSeller ?: 0) > 0) (if (compact) 6.dp else 8.dp) else (if (compact) 10.dp else 14.dp),
+                        top = if (compact) 10.dp else 14.dp,
                         bottom = if (compact) 8.dp else 12.dp,
                     ),
             ) {
@@ -167,6 +167,15 @@ fun ProductCard(
                 }
                 MetaRow(product, onOpen, compact)
             }
+        }
+        // Badge Best Seller = overlay di tepi atas kartu (setengah menjorok keluar), jadi tidak menambah
+        // tinggi kartu dan kartu di sebelahnya tidak ikut ditarik / berspasi kosong.
+        if ((product.bestSeller ?: 0) > 0) {
+            BestSellerBadge(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .offset(x = if (compact) 10.dp else 12.dp, y = (-11).dp),
+            )
         }
         if (sold) SoldStamp(Modifier.matchParentSize())
     }

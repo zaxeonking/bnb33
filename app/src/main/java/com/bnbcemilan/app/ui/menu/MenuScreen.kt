@@ -3,6 +3,14 @@ package com.bnbcemilan.app.ui.menu
 import com.bnbcemilan.app.ui.components.pressScale
 
 import com.bnbcemilan.app.ui.components.staggerIn
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -167,14 +175,35 @@ fun MenuScreen(
     val listState = rememberLazyListState()
     val chipState = rememberLazyListState()
     com.bnbcemilan.app.ui.components.ResetOnTabLeave { listState.scrollToItem(0) }
-    // Ganti kategori/pencarian → kembali ke awal daftar (keepMenuInView). Tidak dijalankan saat tab dibuka ulang.
+    // Ganti kategori: isi lama memudar keluar, daftar dilompatkan ke awal saat tak terlihat, lalu isi baru
+    // memudar masuk (tanpa lompatan, tanpa kartu setengah muncul). Ganti pencarian: tukar langsung tanpa
+    // kedip supaya mengetik tetap mulus. Tidak dijalankan saat tab dibuka ulang (state awal = filter awal).
     val filterKey = "$safeCategory|$debounced"
-    var lastFilter by rememberSaveable { mutableStateOf("") }
+    var committedFilter by remember { mutableStateOf(filterKey) }
+    var committedView by remember { mutableStateOf(view) }
+    var hasSwitched by remember { mutableStateOf(false) }
+    val fade = remember { Animatable(1f) }
+    val latestView by rememberUpdatedState(view)
+    // Selama filter belum berganti, isi mengikuti data terbaru (mis. segar ulang katalog) dan disimpan
+    // sebagai "isi lama" untuk dipudarkan keluar saat kategori berikutnya dipilih.
+    val shownView = if (committedFilter == filterKey) view else committedView
+    SideEffect { if (committedFilter == filterKey) committedView = view }
     LaunchedEffect(filterKey) {
-        if (lastFilter.isNotEmpty() && lastFilter != filterKey && listState.firstVisibleItemIndex > 0) {
-            listState.animateScrollToItem(0)
+        if (committedFilter == filterKey) return@LaunchedEffect
+        val categoryChanged = committedFilter.substringBefore('|') != safeCategory
+        if (categoryChanged) {
+            fade.animateTo(0f, tween(110, easing = FastOutSlowInEasing))
+            hasSwitched = true
         }
-        lastFilter = filterKey
+        if (listState.firstVisibleItemIndex > 0) listState.scrollToItem(0)
+        committedFilter = filterKey
+        committedView = latestView
+        if (categoryChanged) fade.animateTo(1f, tween(220, easing = FastOutSlowInEasing))
+    }
+    val fadeLayer: Modifier = Modifier.graphicsLayer {
+        val f = fade.value
+        alpha = f
+        translationY = (1f - f) * 10.dp.toPx()
     }
     val addedFlash = remember { com.bnbcemilan.app.ui.menu.AddedFlash() }
 
@@ -244,12 +273,17 @@ fun MenuScreen(
                 ) {
                     item(key = "top") { menuTop() }
                     stickyHeader(key = "chips") { chipRow() }
-                    when (view) {
+                    when (val v = shownView) {
                         is MenuView.Empty -> item(key = "empty") {
-                            EmptyBox(view, Modifier.widthIn(max = 1200.dp).fillMaxWidth().padding(horizontal = 16.dp))
+                            EmptyBox(v, Modifier.widthIn(max = 1200.dp).fillMaxWidth().padding(horizontal = 16.dp).then(fadeLayer))
                         }
-                        is MenuView.Sections -> view.sections.forEach { section ->
-                            sectionItems(section, columns, onOpen = { detailId = it }, onAdd = { handleAdd(it) })
+                        is MenuView.Sections -> v.sections.forEach { section ->
+                            sectionItems(
+                                section, columns,
+                                onOpen = { detailId = it }, onAdd = { handleAdd(it) },
+                                fadeLayer = fadeLayer,
+                                stagger = !hasSwitched,
+                            )
                         }
                     }
                 }
@@ -298,11 +332,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sectionItems(
     columns: Int,
     onOpen: (String) -> Unit,
     onAdd: (String) -> Unit,
+    fadeLayer: Modifier = Modifier,
+    stagger: Boolean = true,
 ) {
     val wrap = Modifier.widthIn(max = 1200.dp).fillMaxWidth().padding(horizontal = 16.dp)
     item(key = "h:${section.id}") {
         Row(
-            wrap.padding(bottom = if (section.subtitle != null) 4.dp else 12.dp).semantics { heading() },
+            wrap.then(fadeLayer).padding(bottom = if (section.subtitle != null) 4.dp else 12.dp).semantics { heading() },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -321,16 +357,19 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sectionItems(
     }
     section.subtitle?.let { sub ->
         item(key = "s:${section.id}") {
-            Text(sub, fontSize = 13.sp, color = BnbColors.Muted, modifier = wrap.padding(bottom = 12.dp))
+            Text(sub, fontSize = 13.sp, color = BnbColors.Muted, modifier = wrap.then(fadeLayer).padding(bottom = 12.dp))
         }
     }
     if (section.isBestSeller && section.products.isEmpty()) {
-        item(key = "bsempty") { BestSellerEmpty(wrap) }
+        item(key = "bsempty") { BestSellerEmpty(wrap.then(fadeLayer)) }
     } else {
         val rows = section.products.chunked(columns)
         rows.forEachIndexed { ri, row ->
             item(key = "r:${section.id}:$ri:${row.joinToString(",") { it.id }}") {
-                ProductRow(row, columns, onOpen, onAdd, wrap.padding(bottom = 12.dp).staggerIn(ri))
+                ProductRow(
+                    row, columns, onOpen, onAdd,
+                    wrap.then(fadeLayer).padding(bottom = 12.dp).let { if (stagger) it.staggerIn(ri) else it },
+                )
             }
         }
     }
@@ -352,7 +391,7 @@ private fun ProductRow(
                 product = p,
                 onOpen = { onOpen(p.id) },
                 onAdd = { onAdd(p.id) },
-                modifier = Modifier.weight(1f).heightIn(min = 210.dp).fillMaxHeight(),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
                 compact = true,
             )
         }
@@ -451,7 +490,28 @@ private fun ChipRow(
             LazyRow(
                 state = chipState,
                 flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling(),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        // Chip yang meluncur ke belakang chip terkunci memudar halus, bukan terpotong tajam.
+                        if (all != null) {
+                            val pinned = (16.dp + androidx.compose.ui.unit.lerp(fullW, minW, progress) + 8.dp).toPx()
+                            val soft = 28.dp.toPx()
+                            val end = pinned + soft
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    0f to Color.Transparent,
+                                    (pinned / end) to Color.Transparent,
+                                    1f to Color.Black,
+                                    startX = 0f, endX = end,
+                                ),
+                                size = androidx.compose.ui.geometry.Size(end, size.height),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        }
+                    },
                 contentPadding = PaddingValues(
                     start = if (all != null) 16.dp + fullW + 8.dp else 16.dp,
                     end = 16.dp, top = 6.dp, bottom = 10.dp,

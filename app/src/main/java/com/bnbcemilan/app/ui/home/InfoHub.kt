@@ -113,8 +113,8 @@ import com.bnbcemilan.app.ui.menu.addMany
 import com.bnbcemilan.app.ui.menu.addedToast
 import kotlinx.coroutines.launch
 
-/** Tiga panel info (satu tampil sekali waktu). Nama dipakai untuk menyimpan state. */
-enum class HomePanel { KONTAK, CARA, SOSIAL }
+/** Empat panel info (satu tampil sekali waktu). Nama dipakai untuk menyimpan state. */
+enum class HomePanel { KONTAK, CARA, SOSIAL, TIM }
 
 private const val ADMIN_EMAIL = "anrasyauqiybahij@gmail.com"
 private const val ADMIN_NAME = "Anra Syauqiy Bahij"
@@ -135,9 +135,10 @@ private val HubItems = listOf(
     HubItem(HomePanel.KONTAK, "Kontak Admin", "WhatsApp & Email", BnbIcons.ChatContact, BnbColors.Olive),
     HubItem(HomePanel.CARA, "Cara Pesan", "4 langkah mudah", BnbIcons.Phone, BnbColors.Orange),
     HubItem(HomePanel.SOSIAL, "Sosial Media", "Instagram & TikTok", BnbIcons.Globe, BnbColors.Brown),
+    HubItem(HomePanel.TIM, "Tim Pengembang", "Anra & Aziz", BnbIcons.Code, BnbColors.Dark),
 )
 
-/** Tiga tombol info (Kontak Admin, Cara Pesan, Sosial Media), ditumpuk penuh lebar. Dipakai di tab Profil. */
+/** Empat tombol info (Kontak Admin, Cara Pesan, Sosial Media, Tim Pengembang), ditumpuk penuh lebar. Dipakai di tab Profil. */
 @Composable
 fun InfoHubButtons(onOpen: (HomePanel) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -340,6 +341,7 @@ fun HomePanel.pageTitle(): String = when (this) {
     HomePanel.KONTAK -> "Kontak Admin"
     HomePanel.CARA -> "Cara Pesan"
     HomePanel.SOSIAL -> "Sosial Media"
+    HomePanel.TIM -> "Tim Pengembang"
 }
 
 /**
@@ -381,6 +383,7 @@ fun InfoPageScreen(panel: HomePanel, onBack: () -> Unit, modifier: Modifier = Mo
                 HomePanel.KONTAK -> ContactPanel()
                 HomePanel.CARA -> HowPanel()
                 HomePanel.SOSIAL -> SocialPanel()
+                HomePanel.TIM -> com.bnbcemilan.app.ui.tabs.DeveloperCard(Modifier.wrapWidth(520.dp).padding(top = 14.dp))
             }
         }
     }

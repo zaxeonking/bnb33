@@ -46,7 +46,7 @@ private val Anra = Dev("Anra", "X-E4", BnbColors.Olive)
 private val Aziz = Dev("Aziz", "X-E7", BnbColors.Orange)
 
 /**
- * Kartu "Tim Pengembang" di bawah tombol Sosial Media pada tab Profil:
+ * Isi halaman "Tim Pengembang" (dibuka dari tombol keempat di tab Profil, lewat InfoPageScreen):
  * peran tiap orang, versi aplikasi, tombol lapor bug (WhatsApp admin), ucapan terima kasih, dan hak cipta.
  */
 @Composable
@@ -57,14 +57,14 @@ fun DeveloperCard(modifier: Modifier = Modifier) {
 
     Column(
         modifier
-            .staggerIn(6)
+            .staggerIn(1)
             .fillMaxWidth()
             .background(BnbColors.White, shape)
             .border(1.dp, BnbColors.Line.copy(alpha = 0.7f), shape)
             .padding(16.dp),
     ) {
         Text(
-            "Tim Pengembang", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark,
+            "Dibuat oleh", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark,
             modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(10.dp))
