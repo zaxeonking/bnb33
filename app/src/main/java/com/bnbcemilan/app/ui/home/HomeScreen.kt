@@ -223,7 +223,8 @@ fun HomeScreen(
 
 private const val HOME_MAX_ITEMS = 4
 private val HomeCardWidth = 168.dp
-private val HomeCardHeight = 198.dp
+// Dipakai skeleton saja; tinggi kartu asli dihitung dari isi (lihat HomeSection) supaya tidak ada ruang kosong.
+private val HomeCardHeight = 172.dp
 
 private enum class HomePhase { LOADING, ERROR, READY }
 private data class HomeContent(val phase: HomePhase, val category: String, val view: MenuView)
@@ -422,9 +423,13 @@ private const val ROW_IDLE_RESET_MS = 5_000L
 /** Best Seller belum ada isinya: judul tetap tampil + kotak penjelasan, sama dengan tab Menu. */
 @Composable
 private fun HomeBestSellerEmpty(section: MenuSection) {
+    // Tinggi kartu = isi persis: judul 2 baris + deskripsi 2 baris + baris harga + meta (sp ikut ukuran font HP).
+    val cardHeight = 75.dp + with(androidx.compose.ui.platform.LocalDensity.current) { 94.sp.toDp() }
+    // Badge Best Seller menjorok ke atas kartu: beri jarak ekstra di bawah judul section supaya tidak menabrak.
+    val hasBadge = section.products.take(maxItems).any { (it.bestSeller ?: 0) > 0 }
     Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
         Row(
-            Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp).semantics { heading() },
+            Modifier.padding(horizontal = 16.dp).padding(bottom = if (hasBadge) 26.dp else 12.dp).semantics { heading() },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -493,12 +498,12 @@ private fun HomeSection(
                     product = p,
                     onOpen = { onOpenProduct(p.id) },
                     onAdd = { onAdd(p.id) },
-                    modifier = Modifier.width(HomeCardWidth).height(HomeCardHeight).staggerIn(i),
+                    modifier = Modifier.width(HomeCardWidth).height(cardHeight).staggerIn(i),
                     compact = true,
                 )
             }
             item(key = "more:${section.id}") {
-                Box(Modifier.height(HomeCardHeight).padding(end = 4.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.height(cardHeight).padding(end = 4.dp), contentAlignment = Alignment.Center) {
                     Box(
                         Modifier
                             .size(48.dp)

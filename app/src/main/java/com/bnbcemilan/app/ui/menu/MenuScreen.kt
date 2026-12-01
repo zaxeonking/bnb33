@@ -385,7 +385,9 @@ private fun ProductRow(
     onAdd: (String) -> Unit,
     modifier: Modifier,
 ) {
-    Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Baris yang punya kartu Best Seller diberi ruang di atas untuk badge yang menjorok.
+    val badgeRoom = if (row.any { (it.bestSeller ?: 0) > 0 }) 12.dp else 0.dp
+    Row(modifier.padding(top = badgeRoom).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         row.forEach { p ->
             ProductCard(
                 product = p,
@@ -482,6 +484,25 @@ private fun ChipRow(
         if (active == MenuRules.ALL_CAT) { chipState.animateScrollToItem(0); return@LaunchedEffect }
         val idx = rest.indexOfFirst { it.id == active }
         if (idx < 0) return@LaunchedEffect
+        // Chip dari belakang: langsung ke pojok kanan baris (satu gerakan lurus, tanpa mampir ke samping ikon).
+        // Hanya bila baris memang bisa digulir sejauh itu; chip paling depan (Best Seller, Serundeng) tidak
+        // bisa, jadi tetap memakai perilaku lama: dirapatkan ke samping ikon.
+        val viewportPx = chipState.layoutInfo.viewportSize.width.toFloat()
+        if (viewportPx > 0f) {
+            fun chipPx(c: MenuChip): Float =
+                measurer.measure(c.name, style).size.width +
+                    with(density) { (28.dp + if (c.isBestSeller) 22.dp else 0.dp).toPx() }
+            val gap = with(density) { 8.dp.toPx() }
+            val startPad = with(density) { (16.dp + fullW + 8.dp).toPx() }
+            val endPad = with(density) { 16.dp.toPx() }
+            val left = startPad + rest.take(idx).sumOf { (chipPx(it) + gap).toDouble() }.toFloat()
+            val wanted = viewportPx - endPad - chipPx(rest[idx])
+            val needScroll = left - wanted
+            if (needScroll > 0f) {
+                chipState.animateScrollToItem(0, scrollOffset = needScroll.roundToInt())
+                return@LaunchedEffect
+            }
+        }
         chipState.animateScrollToItem(idx, scrollOffset = deltaPx.roundToInt())
     }
 
