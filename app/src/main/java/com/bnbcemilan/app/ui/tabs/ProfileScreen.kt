@@ -178,6 +178,9 @@ fun ProfileScreen(
 
                         // Tiga tombol info yang dulu ada di Beranda.
                         InfoHubButtons(onOpen = onOpenInfo)
+
+                        // Tim pengembang, versi, lapor bug, terima kasih, hak cipta.
+                        DeveloperCard()
                     }
                 }
             }
