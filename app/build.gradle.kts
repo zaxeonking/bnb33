@@ -37,6 +37,11 @@ val fbProjectId = fbValue("FIREBASE_PROJECT_ID")
 val fbSenderId = fbValue("FIREBASE_SENDER_ID")
 
 android {
+    // MainActivity memakai ComponentActivity (bukan FragmentActivity), jadi peringatan versi Fragment ini
+    // salah sasaran; tanpa ini lintVitalRelease menggagalkan build release.
+    lint {
+        disable += "InvalidFragmentVersionForActivityResult"
+    }
     namespace = "com.bnbcemilan.app"
     compileSdk = 36
 

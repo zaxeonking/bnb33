@@ -155,3 +155,4 @@ Laporkan: apakah blur terlihat benar, apakah ada kedipan saat pertama kali tampi
 ## Notif berhasil dari atas + tombol ✓ (+ perbaikan build: hapus import animation.using, tambah import layout.ime)
 - `ui/components/Toast.kt`: toast kapsul gelap di bawah diganti spanduk putih bergaya notifikasi Android, turun dari atas (di bawah status bar). Ikon centang olive (peringatan: tanda seru oranye), judul tebal + nama menu. Ketuk atau geser ke atas untuk menutup. Pesan "<menu> ditambahkan ✓" otomatis jadi judul "Berhasil ditambahkan" + nama menu.
 - `ui/menu/ProductCard.kt`: `AddedFlash` + `LocalAddedFlash`. Setelah berhasil menambah dari lembar detail, tombol + di kartu produk itu berubah jadi ✓ (olive) ±1,5 dtk lalu kembali ke + (oranye). Dipasang di `HomeScreen` dan `MenuScreen`.
+- build.gradle.kts: lint disable InvalidFragmentVersionForActivityResult (false positive, MainActivity = ComponentActivity)
