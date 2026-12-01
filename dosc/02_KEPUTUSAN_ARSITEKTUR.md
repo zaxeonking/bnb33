@@ -23,6 +23,7 @@ Prinsip utama: **karena gue tidak bisa compile dan lu hanya jalan lewat GitHub, 
 | D16 | Foto bukti QRIS lewat **Photo Picker** (`PickVisualMedia`) | Tanpa izin storage di semua versi Android (ada fallback di API rendah) |
 | D17 | Buka WhatsApp via `Intent.ACTION_VIEW` ke `https://wa.me/...` + deklarasi `<queries>` | Perlu untuk Android 11+ (package visibility) |
 | D18 | Build tanpa Gradle wrapper jar: workflow memakai `gradle/actions/setup-gradle` dengan versi Gradle eksplisit | Gue tidak bisa membuat biner `gradle-wrapper.jar` |
+| D19 | Push saat app ditutup: **FCM** (pesan data prioritas tinggi) + WorkManager sebagai cadangan; Firebase diinisialisasi manual dari BuildConfig (tanpa google-services.json); backend = 2 fungsi Vercel tanpa dependensi + Supabase Database Webhook | Melengkapi D12 atas permintaan pemilik; detail di `10_FCM_SETUP.md` |
 
 ## Catatan versi (WAJIB dikunci di Fase 0, jangan asal "terbaru")
 Hasil cek dokumentasi resmi Android: versi Compose BOM terbaru yang tertulis beda-beda per halaman (2026.06 s.d. 2026.09), dan **Compose 1.12 mensyaratkan `compileSdk 37` + AGP 9**. AGP 9 membawa perubahan besar (Kotlin bawaan, DSL berubah) → risiko build merah untuk proyek yang ditulis tanpa bisa dikompilasi.
@@ -67,3 +68,4 @@ app/src/main/java/id/bnb/cemilan/          (applicationId final: lihat 08)
 app/src/test/   tes JUnit untuk domain/*
 app/src/androidTest/   tes instrumented (Fase 10)
 ```
+

@@ -10,5 +10,8 @@ class BnbApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // Firebase harus siap sebelum service FCM menerima pesan; lalu selaraskan pekerjaan latar.
+        container.pushRegistrar.initFirebase()
+        container.refreshBackground()
     }
 }

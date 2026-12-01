@@ -19,7 +19,7 @@
 - [~] F5 Menu & katalog (kode ditulis, menunggu CI + cek di HP)
 - [~] F6 Keranjang & checkout (6a ☑ 6b ☑ 6c ☑ 6d ☑ kode ditulis; menunggu CI + cek di HP + checkpoint pesanan sungguhan)
 - [~] F7 Pesanan, notifikasi, ulasan (kode ditulis; menunggu CI + cek di HP + checkpoint ubah status lewat admin web)
-- [ ] F8 Realtime & latar belakang
+- [~] F8 Notifikasi latar belakang: FCM + WorkManager (kode ditulis; butuh setup Firebase/Vercel/Supabase, lihat 10_FCM_SETUP.md; klien Realtime WebSocket DITUNDA, lihat catatan F8)
 - [~] F9 Poles Liquid Glass (bagian 1: tab bar geser; bagian 2: intro goo; bagian 3: efek kaca/blur; bagian 4a: transisi antar tab; sisanya — transisi kategori, animasi lonceng, haptic lain, aksesibilitas — belum)
 - [ ] F10 QA kompatibilitas
 - [ ] F11 Rilis
@@ -126,3 +126,32 @@ Laporkan: apakah blur terlihat benar, apakah ada kedipan saat pertama kali tampi
 | 2026-12-01 | F9 (tab bar) | Menunggu CI | Tombol "Lihat Menu" (footer keranjang kosong) bentrok dengan tombol Keranjang yang menonjol di tab bar. Penyebab: `TabBarSpace` = 88 dp hanya setinggi bar + 24, padahal puncak tombol tengah ada di 64 + 28 (menonjol) + 12 (jarak bawah bar di AppRoot) = 104 dp dari bawah. Kini `TabBarSpace` = `DockHeight + Protrude + 12 + 8` = 112 dp; berlaku untuk semua layar yang memakai `bottomSpace` (footer & akhir isi scroll). Toast di AppRoot (`TabBarSpace + 32`) ikut naik 24 dp. Belum dibuild di sisi Claude. |
 
 | 2026-12-01 | F9 (tab bar) | Menunggu CI | Tombol tengah Keranjang diturunkan 10 dp (`Protrude` 28 → 18 dp): masih ada ruang lega antara tombol dan label di dalam bar (±17 dp → ±7 dp). `TabBarSpace` otomatis jadi 102 dp (64 + 18 + 12 + 8), jadi footer/isi scroll ikut turun dan tetap tidak bentrok dengan tombol. Belum dibuild di sisi Claude. |
+
+| 2026-12-01 | F8 | Menunggu CI | **FCM + WorkManager.** Android: paket `push/` (`PushConfig` Firebase manual dari BuildConfig tanpa google-services.json, `PushRegistrar` daftar token + id pesanan aktif ke `/api/push-subscribe` hanya bila berubah, `BnbMessagingService` menerima pesan data, `PushPayload`/`PushLogic` murni (pesan lebih lama/sama tidak memundurkan tahap, anti-duplikat per pesanan+tahap lewat `StatusLogic.apply`), `PushHandler` simpan + notifikasi sistem tanpa jaringan, `BackgroundSync`/`StatusWorker` WorkManager periodik 15 mnt, hanya selama ada pesanan aktif). `AppContainer.refreshBackground()` dipanggil di `BnbApp`, tiap ON_START, dan setelah pesanan dibuat. Dependensi baru: `firebase-bom 33.16.0` + `firebase-messaging`, `work-runtime-ktx 2.10.0`. Secret CI baru (opsional): `FIREBASE_API_KEY/APP_ID/PROJECT_ID/SENDER_ID`; kosong = FCM nonaktif, build tetap hijau. Backend (zip web terpisah): `api/push-subscribe.js`, `api/push-send.js` (FCM HTTP v1, JWT service account via crypto bawaan), `07_FCM_PUSH.sql`. Belum dibuild di sisi Claude; logika JS diuji dengan stub (tanpa jaringan). |
+
+## Keputusan F8
+- Klien Realtime WebSocket (langkah 1-3 rencana F8) **ditunda/dibatalkan**: pesan FCM sudah memberi pembaruan hampir instan saat app terbuka maupun tertutup, jadi Realtime hanya menambah kode Phoenix sendiri tanpa manfaat baru. Polling 30 dtk saat app terlihat tetap ada sebagai pembanding.
+- Push berupa pesan DATA prioritas tinggi (bukan pesan "notification") agar app yang menyusun notifikasi: teks dari `StageRules`, anti-duplikat, dan masuk ke daftar notifikasi dalam app.
+- Pemicu push: Supabase Database Webhook pada UPDATE `orders` -> `/api/push-send` (sesuai `PUSH_NOTIFICATION_DESIGN.md`), dengan header rahasia `x-webhook-secret`.
+
+## Checkpoint F8 (tugas pemilik)
+1. Ikuti `10_FCM_SETUP.md` (Firebase, 4 secret GitHub, env Vercel, SQL, Webhook, upload dua zip).
+2. CI hijau dan ringkasan menulis "FCM: aktif". Bila `Could not resolve com.google.firebase:firebase-bom:33.16.0` atau `androidx.work`, kirim log: versi perlu disesuaikan.
+3. Buat pesanan -> `select count(*) from fcm_tokens` >= 1.
+4. Swipe app dari recent apps (bukan Force stop), ubah status di admin -> notifikasi muncul dalam hitungan detik; ketuk -> tab Pesanan.
+5. Matikan FCM sengaja (mis. hapus secret, build ulang) -> app normal; notifikasi latar hanya lewat WorkManager (telat >= 15 mnt).
+6. Selesaikan pesanan -> tidak ada lagi pekerjaan WorkManager `status_poll`.
+
+## Bug / utang teknis F8
+- Tidak ada tes baru (sesuai instruksi pemilik); `PushPayload.parse` dan `PushLogic.plan` murni dan mudah dites bila diminta.
+- Versi `firebase-bom 33.16.0` dan `work-runtime-ktx 2.10.0` dipilih dari ingatan (tidak ada jaringan di sisi Claude): bila CI gagal resolve, ganti di `gradle/libs.versions.toml`.
+- Pesan push tidak memuat nama; `StatusLogic.notifFor` mengisi `name` dari pesanan lokal.
+- Katalog tidak di-refresh saat push "Selesai" (hanya saat app dibuka); sinkron resmi lewat `StatusSync` tetap berjalan di foreground dan lewat `StatusWorker`.
+- Force stop menghentikan FCM dan WorkManager sampai app dibuka (aturan Android).
+- Tidak ada layar "aktifkan notifikasi" bila izin ditolak permanen (utang F7 yang sama).
+
+| 2026-12-01 | F8 (izin notif) | Menunggu CI | Permintaan: izin notifikasi (Android 13+) kini diminta saat app dibuka (`MainActivity`, tiap RESUMED, tapi `NotifPermission.shouldAsk` membatasi: hanya bila belum diizinkan dan belum pernah ditanya). Permintaan setelah pesanan pertama dipertahankan sebagai cadangan. Bila ditolak, tidak ditanya lagi (aturan Android: dua kali tolak = permanen). |
+
+## Notif berhasil dari atas + tombol ✓
+- `ui/components/Toast.kt`: toast kapsul gelap di bawah diganti spanduk putih bergaya notifikasi Android, turun dari atas (di bawah status bar). Ikon centang olive (peringatan: tanda seru oranye), judul tebal + nama menu. Ketuk atau geser ke atas untuk menutup. Pesan "<menu> ditambahkan ✓" otomatis jadi judul "Berhasil ditambahkan" + nama menu.
+- `ui/menu/ProductCard.kt`: `AddedFlash` + `LocalAddedFlash`. Setelah berhasil menambah dari lembar detail, tombol + di kartu produk itu berubah jadi ✓ (olive) ±1,5 dtk lalu kembali ke + (oranye). Dipasang di `HomeScreen` dan `MenuScreen`.

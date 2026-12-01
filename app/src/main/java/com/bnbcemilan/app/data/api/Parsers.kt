@@ -111,6 +111,11 @@ object Parsers {
             put("comment", comment?.trim()?.takeIf { it.isNotEmpty() })
         }
 
+    fun pushSubscribeJson(token: String, orderIds: List<String>): JsonObject = buildJsonObject {
+        put("token", token)
+        put("order_ids", buildJsonArray { orderIds.forEach { add(JsonPrimitive(it)) } })
+    }
+
     fun ordersStatusRequestJson(ids: List<String>): JsonObject = buildJsonObject {
         put("p_ids", buildJsonArray { ids.forEach { add(JsonPrimitive(it)) } })
     }

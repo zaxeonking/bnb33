@@ -138,7 +138,7 @@ fun ProductSheet(
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
             Column(
-                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState(), flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // Kartu utama: nama, rating, harga, deskripsi, tombol tutup.

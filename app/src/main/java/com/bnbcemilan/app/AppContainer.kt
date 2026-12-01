@@ -16,6 +16,9 @@ import com.bnbcemilan.app.data.store.PrefStore
 import com.bnbcemilan.app.data.store.ProfileStore
 import com.bnbcemilan.app.data.store.bnbDataStore
 import com.bnbcemilan.app.notify.SystemNotifier
+import com.bnbcemilan.app.push.BackgroundSync
+import com.bnbcemilan.app.push.PushHandler
+import com.bnbcemilan.app.push.PushRegistrar
 import com.bnbcemilan.app.ui.cart.CheckoutState
 import com.bnbcemilan.app.ui.nav.AppTab
 import java.util.concurrent.TimeUnit
@@ -24,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
 /** DI manual (tanpa Hilt/KSP): merakit klien jaringan, penyimpanan lokal, dan repositori. */
@@ -57,6 +61,22 @@ class AppContainer(context: Context) {
     val statusSync = StatusSync(supabase, orderStore, notifStore, catalogRepo, notifier)
     val connectivity = ConnectivityWatcher(appContext)
 
+    // Fase 8: notifikasi saat app ditutup. FCM = jalur cepat (push dari server), WorkManager = jaring pengaman.
+    val pushRegistrar = PushRegistrar(appContext, api, orderStore, prefStore)
+    val pushHandler = PushHandler(orderStore, notifStore, notifier)
+    val backgroundSync = BackgroundSync(appContext, orderStore)
+
+    /**
+     * Selaraskan pekerjaan latar dengan pesanan aktif: jadwalkan/hentikan WorkManager dan daftarkan
+     * token FCM + id pesanan aktif ke server. Murah bila tak ada perubahan; aman dipanggil berulang.
+     */
+    fun refreshBackground() {
+        appScope.launch {
+            backgroundSync.refresh()
+            pushRegistrar.sync()
+        }
+    }
+
     /** Permintaan pindah tab dari luar komposisi (ketuk notifikasi sistem). Dikonsumsi AppRoot. */
     val navRequests = MutableStateFlow<AppTab?>(null)
 
@@ -67,6 +87,7 @@ class AppContainer(context: Context) {
     val checkout = CheckoutState(api, cartStore, orderStore, profileStore, catalogRepo, appScope, appContext) { order ->
         notifPermissionRequests.trySend(Unit)
         statusSync.onOrderPlaced(order)
+        refreshBackground()
     }
 
     /** Intro hanya diputar sekali per proses (sama dengan sessionStorage di web). */

@@ -476,16 +476,17 @@ private fun CenterTabItem(
         label = "centerPress",
     )
     val hl = proximity.coerceIn(0f, 1f)
-    // Busur cahaya berputar hanya saat aktif; selain itu diam (tak ada animasi tak berguna).
-    val angle: State<Float> = if (isSelected && !reduced) {
-        rememberInfiniteTransition(label = "centerRing").animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart),
-            label = "centerRingAngle",
-        )
-    } else {
-        remember { mutableStateOf(-60f) }
+    // Busur cahaya berputar saat aktif ATAU saat indikator geser sedang berada di atasnya (jari belum dilepas).
+    // Pakai Animatable supaya berhenti/lanjut dari sudut terakhir, tanpa lompatan.
+    val angle = remember { Animatable(-60f) }
+    val spinning = !reduced && (isSelected || hl > 0.5f)
+    LaunchedEffect(spinning) {
+        if (spinning) {
+            while (true) {
+                angle.snapTo(angle.value % 360f)
+                angle.animateTo(angle.value + 360f, tween(2600, easing = LinearEasing))
+            }
+        }
     }
     val labelColor = lerp(BnbColors.Brown, BnbColors.OliveDeep, hl)
     val description = if (badge > 0) "Keranjang, $badge item" else "Keranjang"

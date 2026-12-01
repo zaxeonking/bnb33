@@ -40,5 +40,22 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- FCM: pesan data dari server (api/push-send) saat status pesanan berubah. Tidak diekspor. -->
+        <service
+            android:name=".push.BnbMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- Hanya dipakai bila pesan bertipe "notification" (mis. tes dari Firebase Console) -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_order" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="order_status" />
     </application>
 </manifest>

@@ -65,6 +65,12 @@ class BnbApi(
         caller.send(post(url("api/reviews"), body)) { }
     }
 
+    /** Daftarkan token FCM + id pesanan aktif (menggantikan daftar lama). Daftar kosong = hapus token di server. */
+    suspend fun postPushSubscribe(token: String, orderIds: List<String>) {
+        val body = Parsers.pushSubscribeJson(token, orderIds).toString()
+        caller.send(post(url("api/push-subscribe"), body)) { }
+    }
+
     suspend fun realtimeConfig(): RealtimeConfig =
         caller.send(get(url("api/realtime-config"))) { Parsers.realtimeConfig(it, json) }
 }

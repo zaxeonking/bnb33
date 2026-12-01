@@ -1,6 +1,16 @@
 package com.bnbcemilan.app.ui.menu
 
 import com.bnbcemilan.app.ui.components.pressScale
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +32,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -56,6 +73,30 @@ import com.bnbcemilan.app.ui.icons.BnbIcons
 import com.bnbcemilan.app.ui.theme.BnbColors
 
 internal val CardShape = RoundedCornerShape(18.dp)
+
+/**
+ * Menandai satu produk yang baru berhasil dimasukkan ke keranjang: tombol + di kartunya berubah jadi ✓,
+ * lalu kembali ke + sendiri. Disediakan lewat [LocalAddedFlash] oleh Beranda & Menu supaya tidak perlu
+ * diteruskan lewat tiap lapis parameter.
+ */
+@Stable
+class AddedFlash {
+    var id by mutableStateOf<String?>(null)
+        private set
+    private var serial by mutableIntStateOf(0)
+
+    suspend fun flash(productId: String, holdMs: Long = 1500L) {
+        val mine = ++serial
+        id = productId
+        try {
+            delay(holdMs)
+        } finally {
+            if (serial == mine) id = null
+        }
+    }
+}
+
+internal val LocalAddedFlash = staticCompositionLocalOf<AddedFlash?> { null }
 private val SoldRed = Color(0xFFD61F26)
 
 /** Kartu produk (port `cardHtml` + `metaHtml`). Ketuk kartu = detail & ulasan; tombol + = tambah. */
@@ -70,6 +111,8 @@ fun ProductCard(
 ) {
     val sold = product.isSold
     val dim = if (sold) 0.38f else 1f
+    val flash = LocalAddedFlash.current
+    val justAdded by remember(flash, product.id) { derivedStateOf { flash?.id == product.id } }
     Box(
         modifier
             .pressScale(0.97f)
@@ -120,7 +163,7 @@ fun ProductCard(
                         modifier = Modifier.weight(1f).alpha(dim),
                         maxLines = 1,
                     )
-                    if (!sold) AddButton(name = product.name, compact = compact, onClick = onAdd)
+                    if (!sold) AddButton(name = product.name, compact = compact, added = justAdded, onClick = onAdd)
                 }
                 MetaRow(product, onOpen, compact)
             }
@@ -130,36 +173,64 @@ fun ProductCard(
 }
 
 @Composable
-private fun AddButton(name: String, compact: Boolean, onClick: () -> Unit) {
+private fun AddButton(name: String, compact: Boolean, added: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    // Berhasil: lingkaran jadi hijau olive + ✓, lalu kembali oranye + (warna dianimasikan halus).
+    val fill by animateColorAsState(
+        when {
+            added -> BnbColors.Olive
+            pressed -> BnbColors.OrangeDeep
+            else -> BnbColors.Orange
+        },
+        animationSpec = tween(220), label = "addFill",
+    )
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        when {
+            pressed -> 0.88f
+            added -> 1.08f
+            else -> 1f
+        },
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "addScale",
+    )
     Box(
         Modifier
             .size(if (compact) 46.dp else 52.dp)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "Tambah $name" },
+            .semantics { contentDescription = if (added) "$name masuk keranjang" else "Tambah $name" },
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
-                .scale(if (pressed) 0.88f else 1f)
+                .scale(scale)
                 .size(if (compact) 40.dp else 46.dp)
-                .shadow(4.dp, CircleShape, ambientColor = BnbColors.Orange, spotColor = BnbColors.Orange)
-                .background(if (pressed) BnbColors.OrangeDeep else BnbColors.Orange, CircleShape),
+                .shadow(4.dp, CircleShape, ambientColor = fill, spotColor = fill)
+                .background(fill, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            // Ikon plus simetris (bukan huruf "+") supaya tepat di tengah lingkaran.
-            Icon(
-                BnbIcons.Plus, contentDescription = null, tint = BnbColors.White,
-                modifier = Modifier.size(if (compact) 22.dp else 26.dp),
-            )
+            // Ikon simetris (bukan huruf "+") supaya tepat di tengah lingkaran.
+            AnimatedContent(
+                targetState = added,
+                transitionSpec = {
+                    (scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), initialScale = 0.3f) + fadeIn(tween(140))) togetherWith
+                        (scaleOut(tween(120), targetScale = 0.3f) + fadeOut(tween(100)))
+                },
+                label = "addIcon",
+            ) { isAdded ->
+                Icon(
+                    if (isAdded) BnbIcons.Check else BnbIcons.Plus,
+                    contentDescription = null, tint = BnbColors.White,
+                    modifier = Modifier.size(if (compact) 22.dp else 26.dp),
+                )
+            }
         }
     }
 }
 
 private const val STAR_ID = "star"
 
-/** "(bintang) 4.9 | 125 terjual" atau "Belum ada rating | 125 terjual". Terjual hanya bila datanya ada. */
+/** "(bintang) 4.9 | 125 terjual" atau "No Rating | 125 terjual". Terjual hanya bila datanya ada. */
 @Composable
 private fun MetaRow(p: Product, onOpen: () -> Unit, compact: Boolean) {
     val has = MenuRules.hasRating(p)
@@ -171,7 +242,7 @@ private fun MetaRow(p: Product, onOpen: () -> Unit, compact: Boolean) {
             append(" ")
             withStyle(SpanStyle(color = BnbColors.Dark, fontWeight = FontWeight.SemiBold)) { append(rating) }
         } else {
-            append("Belum ada rating")
+            append("No Rating")
         }
         p.sold?.let {
             withStyle(SpanStyle(color = BnbColors.Line)) { append("  |  ") }

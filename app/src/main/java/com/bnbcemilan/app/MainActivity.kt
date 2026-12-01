@@ -59,9 +59,10 @@ class MainActivity : ComponentActivity() {
         }
 
         // Status pesanan: sinkron saat app terlihat (ON_START), lalu tiap 30 dtk, dan saat koneksi pulih.
-        // Seluruhnya berhenti saat app ke latar (latar belakang ditangani Fase 8).
+        // Seluruhnya berhenti saat app ke latar; di latar/tertutup ditangani FCM + WorkManager (Fase 8).
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                container.refreshBackground()
                 launch {
                     while (true) {
                         container.statusSync.sync()
@@ -76,10 +77,12 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // Izin notifikasi (Android 13+): diminta setelah pesanan pertama berhasil, dan hanya saat app
-        // sedang di depan (bila pengguna masih di WhatsApp, permintaan menunggu sampai kembali).
+        // Izin notifikasi (Android 13+): diminta saat app dibuka (sekali; hanya bila belum diizinkan dan belum
+        // pernah ditanya), dan hanya saat app di depan. Permintaan setelah pesanan pertama tetap ada sebagai
+        // cadangan (bila dialog pertama tak sempat tampil).
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                askNotifPermissionIfNeeded(container)
                 container.notifPermissionRequests.receiveAsFlow().collect {
                     askNotifPermissionIfNeeded(container)
                 }

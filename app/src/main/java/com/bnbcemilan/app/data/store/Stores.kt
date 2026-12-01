@@ -85,6 +85,8 @@ class NotifStore(dataStore: DataStore<Preferences>, json: Json) {
     }
     suspend fun markRead(id: String) = store.update { NotifRules.markRead(it, id) }
     suspend fun markAllRead() = store.update { NotifRules.markAllRead(it) }
+    /** Hapus satu notifikasi (geser kiri/kanan). Tidak muncul lagi: notifikasi hanya dibuat saat tahap pesanan berubah. */
+    suspend fun remove(id: String) = store.update { cur -> cur.filterNot { it.id == id } }
 }
 
 /** Preferensi kecil. Flag intro "sudah tampil" sengaja TIDAK disimpan (per proses, seperti web). */
@@ -97,6 +99,19 @@ class PrefStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setNotifPermissionAsked() {
         dataStore.edit { it[askedKey] = true }
+    }
+
+    private val pushSigKey = stringPreferencesKey("push_registered_sig")
+
+    /** Tanda pendaftaran FCM terakhir yang berhasil (token + id pesanan aktif); kosong = belum pernah. */
+    suspend fun pushSignature(): String =
+        dataStore.data
+            .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+            .map { it[pushSigKey] ?: "" }
+            .first()
+
+    suspend fun setPushSignature(value: String) {
+        dataStore.edit { it[pushSigKey] = value }
     }
 }
 

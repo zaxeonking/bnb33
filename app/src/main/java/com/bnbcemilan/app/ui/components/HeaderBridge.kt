@@ -3,13 +3,7 @@ package com.bnbcemilan.app.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
@@ -57,7 +51,6 @@ fun HeaderBridge(modifier: Modifier = Modifier, content: @Composable () -> Unit)
 
 /** Tinggi pita judul = bagian olive HeaderBridge di Beranda/Menu: 55% dari (kolom cari 50 dp + padding 2 x 10 dp). */
 private val TitleBridgeHeight = 38.5.dp
-private val TitleIconTint = Color(0xFFFFD08A)
 
 /**
  * Pita judul halaman (Keranjang, Pesanan, Profil): pita olive bersambung dengan header utama dan
@@ -69,7 +62,6 @@ fun TitleBridge(
     title: String,
     modifier: Modifier = Modifier,
     maxWidth: Dp = 520.dp,
-    icon: ImageVector? = null,
     trailing: @Composable BoxScope.() -> Unit = {},
 ) {
     Box(
@@ -80,23 +72,13 @@ fun TitleBridge(
         contentAlignment = Alignment.TopCenter,
     ) {
         Box(Modifier.wrapWidth(maxWidth).height(TitleBridgeHeight)) {
-            // Ikon yang sama di kedua sisi judul (simetris), warna emas seperti teks sapaan header.
-            Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
-                if (icon != null) {
-                    Icon(icon, contentDescription = null, tint = TitleIconTint, modifier = Modifier.breathing(0.16f, 1400).size(20.dp))
-                    Spacer(Modifier.width(10.dp))
-                }
-                Text(
-                    title,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 20.sp,
-                    color = Color.White,
-                )
-                if (icon != null) {
-                    Spacer(Modifier.width(10.dp))
-                    Icon(icon, contentDescription = null, tint = TitleIconTint, modifier = Modifier.breathing(0.16f, 1400).size(20.dp))
-                }
-            }
+            Text(
+                title,
+                modifier = Modifier.align(Alignment.Center),
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 20.sp,
+                color = Color.White,
+            )
             trailing()
         }
     }

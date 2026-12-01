@@ -1,5 +1,11 @@
 package com.bnbcemilan.app.ui.cart
 
+import androidx.compose.ui.layout.onSizeChanged
+
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+
+import com.bnbcemilan.app.ui.components.pressScale
+
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
@@ -70,12 +76,20 @@ internal fun FieldLabel(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun FieldError(text: String?, modifier: Modifier = Modifier) {
-    if (text != null) {
-        Text(text, fontSize = 12.5.sp, color = ErrorRed, modifier = modifier.padding(top = 5.dp))
+    // Pesan salah membuka/menutup halus; teks terakhir dipertahankan selama animasi tutup.
+    val last = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(text) }
+    if (text != null) last.value = text
+    androidx.compose.animation.AnimatedVisibility(
+        visible = text != null,
+        enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(220)) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
+        exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(200)) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)),
+    ) {
+        Text(last.value ?: "", fontSize = 12.5.sp, color = ErrorRed, modifier = modifier.padding(top = 5.dp))
     }
 }
 
 /** Kolom teks bergaya web: putih, garis 1,5dp, oranye saat fokus, merah saat salah. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun BnbTextField(
     value: String,
@@ -95,11 +109,28 @@ internal fun BnbTextField(
 ) {
     var focused by remember { mutableStateOf(false) }
     val base = if (focusRequester != null) modifier.focusRequester(focusRequester) else modifier
+    // Kolom yang sedang diketik selalu di atas keyboard: tiap kali tinggi keyboard berubah (termasuk selama
+    // animasi naiknya) atau kolom mendapat fokus, kolom + ruang 24 dp di bawahnya digulir masuk ke layar.
+    // Wadah gulirnya harus memakai imePadding() supaya ruang di belakang keyboard tidak dihitung terlihat.
+    val bringer = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var fieldSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val imeBottom = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(density)
+    androidx.compose.runtime.LaunchedEffect(focused, imeBottom) {
+        if (focused && fieldSize.height > 0) {
+            val margin = with(density) { 24.dp.toPx() }
+            bringer.bringIntoView(
+                androidx.compose.ui.geometry.Rect(0f, 0f, fieldSize.width.toFloat(), fieldSize.height + margin)
+            )
+        }
+    }
     BasicTextField(
         value = value,
         onValueChange = { if (it.length <= maxLength) onValueChange(it) },
         modifier = base
             .fillMaxWidth()
+            .bringIntoViewRequester(bringer)
+            .onSizeChanged { fieldSize = it }
             .onFocusChanged {
                 focused = it.isFocused
                 onFocusChange(it.isFocused)
@@ -141,7 +172,7 @@ internal fun FieldFrame(
             .heightIn(min = minHeight)
             .shadow(1.dp, FieldShape, clip = false, ambientColor = Color(0x142D2D2D), spotColor = Color(0x142D2D2D))
             .background(BnbColors.White, FieldShape)
-            .border(if (isError || active) 1.5.dp else 1.dp, fieldBorder(isError, active), FieldShape)
+            .border(if (isError || active) 1.5.dp else 1.dp, androidx.compose.animation.animateColorAsState(fieldBorder(isError, active), androidx.compose.animation.core.tween(220), label = "fieldBorder").value, FieldShape)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -211,15 +242,16 @@ internal fun SegOption(
     Box(
         modifier = modifier
             .defaultMinSize(minHeight = 52.dp)
-            .background(if (selected) Color(0xFFE9F0D8) else BnbColors.White, FieldShape)
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) BnbColors.Olive else BnbColors.Line, FieldShape)
+            .pressScale(0.97f)
+            .background(androidx.compose.animation.animateColorAsState(if (selected) Color(0xFFE9F0D8) else BnbColors.White, androidx.compose.animation.core.tween(220), label = "segBg").value, FieldShape)
+            .border(if (selected) 1.5.dp else 1.dp, androidx.compose.animation.animateColorAsState(if (selected) BnbColors.Olive else BnbColors.Line, androidx.compose.animation.core.tween(220), label = "segLine").value, FieldShape)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, tint = if (selected) BnbColors.OliveDeep else BnbColors.Muted, modifier = Modifier.size(22.dp))
+                Icon(icon, contentDescription = null, tint = androidx.compose.animation.animateColorAsState(if (selected) BnbColors.OliveDeep else BnbColors.Muted, androidx.compose.animation.core.tween(220), label = "segIcon").value, modifier = Modifier.size(22.dp))
             }
             Text(label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = if (selected) BnbColors.OliveDeep else BnbColors.Dark, textAlign = TextAlign.Center)
         }

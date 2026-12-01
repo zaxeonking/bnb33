@@ -1,5 +1,11 @@
 package com.bnbcemilan.app.ui.home
 
+import androidx.compose.runtime.getValue
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+
+import androidx.compose.animation.core.tween
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -78,7 +84,7 @@ private val Slides = listOf(
     ),
 )
 
-private const val AUTO_SLIDE_MS = 4500L
+private const val AUTO_SLIDE_MS = 3000L
 
 /** Pager "tak berujung": halaman ke-N menampilkan slide N % 3, jadi geser kiri dari slide terakhir kembali ke slide 1. */
 private const val LOOP_PAGES = 10_000
@@ -91,10 +97,12 @@ fun HomeBanner(onOrder: () -> Unit, modifier: Modifier = Modifier, scrollY: () -
     val reduced = rememberReducedMotion()
 
     // Geser otomatis; berhenti selama jari menyentuh dan timer mulai ulang tiap pindah halaman.
+    // Mode kurangi-animasi tetap berganti otomatis, hanya tanpa animasi geser.
     LaunchedEffect(pager.currentPage, pager.isScrollInProgress, reduced) {
-        if (reduced || pager.isScrollInProgress) return@LaunchedEffect
+        if (pager.isScrollInProgress) return@LaunchedEffect
         delay(AUTO_SLIDE_MS)
-        pager.animateScrollToPage(pager.currentPage + 1)
+        if (reduced) pager.scrollToPage(pager.currentPage + 1)
+        else pager.animateScrollToPage(pager.currentPage + 1, animationSpec = tween(650, easing = FastOutSlowInEasing))
     }
 
     val shape = RoundedCornerShape(24.dp)
@@ -111,10 +119,13 @@ fun HomeBanner(onOrder: () -> Unit, modifier: Modifier = Modifier, scrollY: () -
             val current = pager.currentPage % Slides.size
             repeat(Slides.size) { i ->
                 val on = i == current
+                // Titik aktif memanjang & menerang halus, bukan lompat.
+                val w by androidx.compose.animation.core.animateDpAsState(if (on) 18.dp else 7.dp, tween(300, easing = FastOutSlowInEasing), label = "dotW")
+                val a by androidx.compose.animation.core.animateFloatAsState(if (on) 0.95f else 0.45f, tween(300), label = "dotA")
                 Box(
                     Modifier
-                        .size(width = if (on) 18.dp else 7.dp, height = 7.dp)
-                        .background(Color.White.copy(alpha = if (on) 0.95f else 0.45f), CircleShape),
+                        .size(width = w, height = 7.dp)
+                        .background(Color.White.copy(alpha = a), CircleShape),
                 )
             }
         }
@@ -193,7 +204,6 @@ private fun BannerPage(
             Modifier
                 .graphicsLayer {
                     translationX = pageOffset * size.width * 0.9f * k
-                    translationY = (scrollY() * 0.18f).coerceIn(0f, 28.dp.toPx()) * k
                 }
                 .widthIn(max = 110.dp)
                 .background(BnbColors.Cream, RoundedCornerShape(20.dp))

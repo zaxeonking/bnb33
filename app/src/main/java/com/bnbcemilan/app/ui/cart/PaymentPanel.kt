@@ -1,5 +1,9 @@
 package com.bnbcemilan.app.ui.cart
 
+import com.bnbcemilan.app.ui.components.pressScale
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.using
+
 import androidx.compose.material3.Icon
 import com.bnbcemilan.app.ui.icons.BnbIcons
 import android.Manifest
@@ -90,10 +94,21 @@ internal fun PaymentPanel(
     proofRequester: BringIntoViewRequester,
     modifier: Modifier = Modifier,
 ) {
-    when (checkout.payMethod) {
-        PayMethod.QRIS -> QrisPanel(checkout, total, proofRequester, modifier)
-        PayMethod.CASH -> CashPanel(checkout, total, cashRequester, modifier)
-        null -> Unit
+    // Ganti QRIS <-> Cash: panel lama memudar keluar, yang baru memudar masuk, tinggi menyesuaikan halus.
+    androidx.compose.animation.AnimatedContent(
+        targetState = checkout.payMethod,
+        transitionSpec = {
+            (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260, delayMillis = 60)) togetherWith
+                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160))) using
+                androidx.compose.animation.SizeTransform(clip = false)
+        },
+        label = "payMethod",
+    ) { method ->
+        when (method) {
+            PayMethod.QRIS -> QrisPanel(checkout, total, proofRequester, modifier)
+            PayMethod.CASH -> CashPanel(checkout, total, cashRequester, modifier)
+            null -> androidx.compose.foundation.layout.Spacer(Modifier)
+        }
     }
 }
 
@@ -244,14 +259,24 @@ private fun CashPanel(
             )
         }
 
-        when (checkout.cashMode) {
-            Payment.CashMode.EXACT -> Text(
-                "Siapkan uang pas ${Money.formatRp(total)}. Pembayaran dilakukan saat pesanan diterima.",
-                fontSize = 12.5.sp, lineHeight = 18.sp, color = BnbColors.OliveDeep,
-                modifier = Modifier.padding(top = 12.dp),
-            )
-            Payment.CashMode.CHANGE -> ChangeDetail(checkout, total)
-            null -> Unit
+        androidx.compose.animation.AnimatedContent(
+            targetState = checkout.cashMode,
+            transitionSpec = {
+                (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240, delayMillis = 60)) togetherWith
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140))) using
+                    androidx.compose.animation.SizeTransform(clip = true)
+            },
+            label = "cashMode",
+        ) { mode ->
+            when (mode) {
+                Payment.CashMode.EXACT -> Text(
+                    "Siapkan uang pas ${Money.formatRp(total)}. Pembayaran dilakukan saat pesanan diterima.",
+                    fontSize = 12.5.sp, lineHeight = 18.sp, color = BnbColors.OliveDeep,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+                Payment.CashMode.CHANGE -> ChangeDetail(checkout, total)
+                null -> androidx.compose.foundation.layout.Spacer(Modifier)
+            }
         }
         FieldError(checkout.cashError)
     }
@@ -290,7 +315,11 @@ private fun ChangeDetail(checkout: CheckoutState, total: Long) {
                 },
             )
         }
-        if (checkout.cashCustomMode) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = checkout.cashCustomMode,
+            enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(240)) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240)),
+            exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(200)) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)),
+        ) {
             BnbTextField(
                 value = checkout.cashCustom,
                 onValueChange = { checkout.updateCashCustom(it) },
@@ -352,8 +381,9 @@ private fun PayChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .defaultMinSize(minHeight = 40.dp)
-            .background(if (selected) Color(0xFFFFF8EC) else BnbColors.White, shape)
-            .border(1.5.dp, if (selected) BnbColors.Olive else BnbColors.Line, shape)
+            .pressScale(0.95f)
+            .background(androidx.compose.animation.animateColorAsState(if (selected) Color(0xFFFFF8EC) else BnbColors.White, androidx.compose.animation.core.tween(220), label = "chipBg").value, shape)
+            .border(1.5.dp, androidx.compose.animation.animateColorAsState(if (selected) BnbColors.Olive else BnbColors.Line, androidx.compose.animation.core.tween(220), label = "chipLine").value, shape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,

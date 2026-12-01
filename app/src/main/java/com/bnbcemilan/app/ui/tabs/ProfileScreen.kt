@@ -1,5 +1,7 @@
 package com.bnbcemilan.app.ui.tabs
 
+import androidx.compose.foundation.layout.imePadding
+
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -95,13 +97,16 @@ fun ProfileScreen(
     val canSave = changed && kelasOk
 
     BackHandler(enabled = keypadOpen) { onKeypadOpenChange(false) }
+    // Keyboard terbuka: tab bar disembunyikan AppRoot, jadi ruang bawah untuknya tak perlu.
+    val imeOpen = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
     val profileScroll = rememberScrollState()
     com.bnbcemilan.app.ui.components.ResetOnTabLeave { profileScroll.scrollTo(0) }
 
     Box(modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        // imePadding: area gulir menyusut setinggi keyboard, jadi kolom yang diketik bisa digulir ke atasnya.
+        Column(Modifier.fillMaxSize().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             // Pita olive berjudul, sama dengan Beranda/Menu/Keranjang/Pesanan.
-            TitleBridge("Profile", icon = BnbIcons.User)
+            TitleBridge("Profile")
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(profileScroll, flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling()),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -110,7 +115,7 @@ fun ProfileScreen(
                     Column(
                         Modifier
                             .wrapWidth(520.dp)
-                            .padding(top = 20.dp, bottom = if (keypadOpen) 320.dp else bottomSpace + 12.dp),
+                            .padding(top = 20.dp, bottom = if (keypadOpen) 320.dp else if (imeOpen) 16.dp else bottomSpace + 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(18.dp),
                     ) {

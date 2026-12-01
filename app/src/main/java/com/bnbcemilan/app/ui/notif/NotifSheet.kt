@@ -1,5 +1,18 @@
 package com.bnbcemilan.app.ui.notif
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.clip
+import com.bnbcemilan.app.ui.icons.BnbIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,6 +54,7 @@ fun NotifSheet(
     nowMs: Long,
     onOpen: (StoredNotif) -> Unit,
     onMarkAllRead: () -> Unit,
+    onDelete: (StoredNotif) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -64,39 +78,22 @@ fun NotifSheet(
                 )
             } else {
                 LazyColumn(
+                    flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling(),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f, fill = false),
                 ) {
                     items(notifs, key = { it.id }) { n ->
-                        val shape = RoundedCornerShape(16.dp)
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .background(if (n.read) BnbColors.White else Color(0xFFFFF4E0), shape)
-                                .border(1.5.dp, if (n.read) BnbColors.Line else BnbColors.Orange.copy(alpha = 0.5f), shape)
-                                .clickable(role = Role.Button) { onOpen(n) }
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    n.title,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    color = BnbColors.Dark,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(
-                                    TimeText.relative(nowMs, n.ts),
-                                    fontSize = 11.5.sp,
-                                    color = BnbColors.Muted,
-                                    modifier = Modifier.padding(start = 8.dp),
-                                )
-                            }
-                            Text(n.body, fontSize = 13.sp, lineHeight = 19.sp, color = BnbColors.Muted)
-                        }
+                        // Geser kiri atau kanan untuk menghapus; kartu lain merapat halus.
+                        SwipeNotif(n, nowMs, onOpen = { onOpen(n) }, onDelete = { onDelete(n) }, modifier = Modifier.animateItem())
                     }
                 }
+                Text(
+                    "Geser ke kiri atau kanan untuk menghapus",
+                    fontSize = 12.sp,
+                    color = BnbColors.Muted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 BnbButton(
                     text = "Tandai semua sudah dibaca",
                     onClick = onMarkAllRead,
@@ -108,3 +105,74 @@ fun NotifSheet(
         }
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeNotif(
+    n: StoredNotif,
+    nowMs: Long,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    val state = rememberSwipeToDismissBoxState()
+    // Sudah lewat ambang & dilepas: hapus (sekali saja).
+    LaunchedEffect(state.currentValue) {
+        if (state.currentValue != SwipeToDismissBoxValue.Settled) onDelete()
+    }
+    SwipeToDismissBox(
+        state = state,
+        modifier = modifier,
+        backgroundContent = {
+            val dir = state.dismissDirection
+            // Latar merah muncul halus begitu kartu mulai digeser.
+            val bg by animateColorAsState(
+                if (dir != SwipeToDismissBoxValue.Settled) DeleteRed else Color.Transparent,
+                tween(180),
+                label = "swipeBg",
+            )
+            Box(
+                Modifier.fillMaxSize().background(bg, shape).padding(horizontal = 22.dp),
+                contentAlignment = if (dir == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd,
+            ) {
+                if (dir != SwipeToDismissBoxValue.Settled) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(BnbIcons.Trash, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                        Text("Hapus", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+        },
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(if (n.read) BnbColors.White else Color(0xFFFFF4E0), shape)
+                .border(1.5.dp, if (n.read) BnbColors.Line else BnbColors.Orange.copy(alpha = 0.5f), shape)
+                .clip(shape)
+                .clickable(role = Role.Button, onClick = onOpen)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    n.title,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = BnbColors.Dark,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    TimeText.relative(nowMs, n.ts),
+                    fontSize = 11.5.sp,
+                    color = BnbColors.Muted,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+            Text(n.body, fontSize = 13.sp, lineHeight = 19.sp, color = BnbColors.Muted)
+        }
+    }
+}
+
+private val DeleteRed = Color(0xFFD64545)

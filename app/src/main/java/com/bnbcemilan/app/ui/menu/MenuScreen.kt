@@ -1,5 +1,7 @@
 package com.bnbcemilan.app.ui.menu
 
+import com.bnbcemilan.app.ui.components.pressScale
+
 import com.bnbcemilan.app.ui.components.staggerIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -174,6 +176,8 @@ fun MenuScreen(
         if (idx >= 0) chipState.animateScrollToItem((idx - 1).coerceAtLeast(0))
     }
 
+    val addedFlash = remember { com.bnbcemilan.app.ui.menu.AddedFlash() }
+
     fun handleAdd(productId: String) {
         val p = catalog.product(productId) ?: return
         val name = MenuRules.displayName(p)
@@ -203,6 +207,7 @@ fun MenuScreen(
         Box(Modifier.fillMaxWidth().background(BnbColors.Cream), contentAlignment = Alignment.TopCenter) {
             LazyRow(
                 state = chipState,
+                flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling(),
                 modifier = Modifier.widthIn(max = 1200.dp).fillMaxWidth(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -216,6 +221,7 @@ fun MenuScreen(
         }
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalAddedFlash provides addedFlash) {
     Box(modifier.fillMaxSize()) {
       Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -269,6 +275,7 @@ fun MenuScreen(
         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomSpace + 8.dp),
     )
     }
+    }
 
     detailId?.let { id ->
         val p = catalog.product(id)
@@ -284,6 +291,11 @@ fun MenuScreen(
                         val added = addMany(qty, p.id, optionId, addToCart)
                         detailId = null
                         showToast(if (added > 0) addedToast(catalog, p, optionId, added) else "Keranjang sudah penuh")
+                        if (added > 0) {
+                            // Tunggu lembar detail turun sebentar supaya perubahan + → ✓ terlihat di kartunya.
+                            delay(220)
+                            addedFlash.flash(p.id)
+                        }
                     }
                 },
                 onDismiss = { detailId = null },
@@ -410,13 +422,15 @@ private fun SearchField(
 @Composable
 private fun CategoryChip(chip: MenuChip, active: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(999.dp)
-    val bg = if (active) BnbColors.OliveDeep else BnbColors.White
-    val fg = if (active) BnbColors.White else BnbColors.Dark
+    val bg = androidx.compose.animation.animateColorAsState(if (active) BnbColors.OliveDeep else BnbColors.White, androidx.compose.animation.core.tween(220), label = "chipBg").value
+    val fg = androidx.compose.animation.animateColorAsState(if (active) BnbColors.White else BnbColors.Dark, androidx.compose.animation.core.tween(220), label = "chipFg").value
+    val line = androidx.compose.animation.animateColorAsState(if (active) BnbColors.OliveDeep else BnbColors.Line, androidx.compose.animation.core.tween(220), label = "chipLine").value
     Row(
         Modifier
             .defaultMinSize(minHeight = 42.dp)
+            .pressScale(0.95f)
             .background(bg, shape)
-            .border(1.5.dp, if (active) BnbColors.OliveDeep else BnbColors.Line, shape)
+            .border(1.5.dp, line, shape)
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics { selected = active }
             .padding(horizontal = 14.dp),
@@ -424,7 +438,7 @@ private fun CategoryChip(chip: MenuChip, active: Boolean, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (chip.isBestSeller) {
-            Icon(BnbIcons.Flame, contentDescription = null, tint = if (active) BnbColors.White else BnbColors.Orange, modifier = Modifier.size(16.dp))
+            Icon(BnbIcons.Flame, contentDescription = null, tint = androidx.compose.animation.animateColorAsState(if (active) BnbColors.White else BnbColors.Orange, androidx.compose.animation.core.tween(220), label = "chipIcon").value, modifier = Modifier.size(16.dp))
         }
         Text(chip.name, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
@@ -452,7 +466,7 @@ private fun EmptyBox(empty: MenuView.Empty, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun BestSellerEmpty(modifier: Modifier = Modifier) {
+internal fun BestSellerEmpty(modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(18.dp)
     Column(
         modifier

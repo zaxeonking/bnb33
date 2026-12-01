@@ -49,6 +49,8 @@ import com.bnbcemilan.app.core.NightLock
 import com.bnbcemilan.app.domain.CartRules
 import com.bnbcemilan.app.ui.components.wrapWidth
 import com.bnbcemilan.app.ui.home.HomePanel
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.ui.input.pointer.pointerInput
 import com.bnbcemilan.app.ui.home.HomeScreen
 import com.bnbcemilan.app.ui.home.InfoPageScreen
 import com.bnbcemilan.app.ui.nav.AppTab
@@ -137,9 +139,23 @@ fun AppRoot(container: AppContainer) {
     }
     // Keypad kelas di Profil menutup bila pindah tab.
     LaunchedEffect(tab) { if (tab != AppTab.PROFILE) profileKeypadOpen = false }
-    // Membuka tab Pesanan = sinkron status segera (diredam bila baru saja sinkron).
-    LaunchedEffect(tab) {
-        if (tab == AppTab.ORDERS) container.statusSync.sync(minGapMs = 3_000L)
+    // Tab Pesanan terbuka = status diperbarui otomatis: segera saat dibuka, lalu tiap 10 dtk selama tetap
+    // di tab ini (di luar tab ini cukup jadwal 30 dtk dari MainActivity). Berhenti sendiri saat pindah tab
+    // atau app ke latar (repeatOnLifecycle STARTED), supaya tak boros baterai/kuota di belakang layar.
+    val ordersLifecycle = (androidx.compose.ui.platform.LocalContext.current as? androidx.lifecycle.LifecycleOwner)?.lifecycle
+    LaunchedEffect(tab, ordersLifecycle) {
+        if (tab != AppTab.ORDERS) return@LaunchedEffect
+        val poll: suspend () -> Unit = {
+            while (true) {
+                container.statusSync.sync(minGapMs = 3_000L)
+                delay(ORDERS_POLL_MS)
+            }
+        }
+        if (ordersLifecycle != null) {
+            ordersLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { poll() }
+        } else {
+            poll()
+        }
     }
 
     // Jam: dicek tiap detik (jam sistem dibaca ulang setiap kali, jadi tetap benar setelah app di latar).
@@ -202,11 +218,13 @@ fun AppRoot(container: AppContainer) {
 
     // Header olive -> ikon status bar putih; saat header disembunyikan (checkout) kembali gelap.
     val hdrView = androidx.compose.ui.platform.LocalView.current
-    val hdrHidden = infoPanel != null ||
-        (tab == AppTab.CART && (checkout.step == CartStep.CHECKOUT || checkout.step == CartStep.SKELETON))
+    // Halaman info TIDAK menyembunyikan header/tab bar: ia jadi lapisan di atas seluruh layar, jadi saat
+    // masuk/keluar tak ada lompatan tata letak (header muncul mendadak & isi terdorong).
+    val hdrHidden = tab == AppTab.CART && (checkout.step == CartStep.CHECKOUT || checkout.step == CartStep.SKELETON)
+    val darkStatusIcons = hdrHidden || infoPanel != null
     androidx.compose.runtime.SideEffect {
         (hdrView.context as? android.app.Activity)?.window?.let {
-            androidx.core.view.WindowCompat.getInsetsController(it, hdrView).isAppearanceLightStatusBars = hdrHidden
+            androidx.core.view.WindowCompat.getInsetsController(it, hdrView).isAppearanceLightStatusBars = darkStatusIcons
         }
     }
 
@@ -301,13 +319,6 @@ fun AppRoot(container: AppContainer) {
                         AppTab.ORDERS -> OrdersScreen(
                             orders = orders,
                             products = catalog.products,
-                            syncing = syncing,
-                            onRefresh = {
-                                scope.launch {
-                                    val result = container.statusSync.sync()
-                                    if (result is SyncResult.Failed) toast.show(result.message, 3500L)
-                                }
-                            },
                             onGoMenu = { tab = AppTab.MENU },
                             loadReviews = { id -> container.api.getReviewsByOrder(id) },
                             submitReview = { orderId, productId, rating, comment ->
@@ -325,7 +336,7 @@ fun AppRoot(container: AppContainer) {
                             onSave = { n, k ->
                                 scope.launch {
                                     container.profileStore.save(n, k)
-                                    toast.show("Profil disimpan")
+                                    toast.show("Profil disimpan", kind = com.bnbcemilan.app.ui.components.ToastKind.SUCCESS)
                                 }
                             },
                             onSeeAllOrders = { tab = AppTab.ORDERS },
@@ -336,21 +347,6 @@ fun AppRoot(container: AppContainer) {
                   }
                   }
                   }
-                }
-                // Halaman info menutup seluruh area isi (header & tab bar disembunyikan).
-                // Masuk geser dari kanan sambil memudar; keluar sebaliknya. Panel terakhir dipertahankan selama animasi keluar.
-                var lastInfo by remember { mutableStateOf<HomePanel?>(null) }
-                LaunchedEffect(infoPanel) { if (infoPanel != null) lastInfo = infoPanel }
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = infoPanel != null,
-                    enter = if (reducedMotion) EnterTransition.None else
-                        androidx.compose.animation.slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { it / 4 } +
-                            fadeIn(tween(260)),
-                    exit = if (reducedMotion) ExitTransition.None else
-                        androidx.compose.animation.slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 4 } +
-                            fadeOut(tween(200)),
-                ) {
-                    (infoPanel ?: lastInfo)?.let { InfoPageScreen(panel = it, onBack = { infoPanelName = null }) }
                 }
             }
         }
@@ -371,12 +367,39 @@ fun AppRoot(container: AppContainer) {
             )
         }
 
+        // Halaman info: lapisan penuh di atas header & tab bar. Masuk geser dari kanan sambil memudar,
+        // keluar sebaliknya; Profil (dengan header) sudah utuh di bawahnya, jadi Kembali terasa mulus.
+        var lastInfo by remember { mutableStateOf<HomePanel?>(null) }
+        LaunchedEffect(infoPanel) { if (infoPanel != null) lastInfo = infoPanel }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = infoPanel != null,
+            modifier = Modifier.fillMaxSize(),
+            enter = if (reducedMotion) EnterTransition.None else
+                androidx.compose.animation.slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { it / 4 } +
+                    fadeIn(tween(260)),
+            exit = if (reducedMotion) ExitTransition.None else
+                androidx.compose.animation.slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 4 } +
+                    fadeOut(tween(240, easing = FastOutSlowInEasing)),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    // Tahan sentuhan supaya tidak tembus ke tab bar / isi di bawahnya.
+                    .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
+                    .background(BnbColors.Cream)
+                    .statusBarsPadding(),
+            ) {
+                (infoPanel ?: lastInfo)?.let { InfoPageScreen(panel = it, onBack = { infoPanelName = null }) }
+            }
+        }
+
+        // Spanduk dari atas layar (di bawah status bar), seperti notifikasi Android.
         ToastHost(
             state = toast,
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = if (checkout.keypadOpen) 232.dp else if (imeVisible) 16.dp else if (hdrHidden) 150.dp else TabBarSpace + 32.dp),
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 8.dp),
         )
 
         if (showNotif) {
@@ -389,6 +412,8 @@ fun AppRoot(container: AppContainer) {
                     showNotif = false
                 },
                 onMarkAllRead = { scope.launch { container.notifStore.markAllRead() } },
+                // Tanpa toast: lembar notifikasi menutupi toast; kartu yang hilang sudah jadi tandanya.
+                onDelete = { n -> scope.launch { container.notifStore.remove(n.id) } },
                 onDismiss = { showNotif = false },
             )
         }
@@ -403,3 +428,6 @@ fun AppRoot(container: AppContainer) {
 
 /** Lama kunci layar paksa setelah server menolak pesanan karena Night Lock (jam HP belum terkunci). */
 private const val SERVER_LOCK_MS = 60_000L
+
+/** Jeda pembaruan otomatis status pesanan selama tab Pesanan terbuka. */
+private const val ORDERS_POLL_MS = 10_000L

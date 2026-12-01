@@ -44,7 +44,7 @@ internal fun SuccessView(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState(), flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(

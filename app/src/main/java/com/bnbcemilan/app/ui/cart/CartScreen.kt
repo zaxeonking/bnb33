@@ -1,5 +1,9 @@
 package com.bnbcemilan.app.ui.cart
 
+import com.bnbcemilan.app.ui.components.popIn
+
+import androidx.compose.animation.animateContentSize
+
 import com.bnbcemilan.app.ui.icons.BnbIcons
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -287,7 +291,6 @@ private fun TitleRow(
         TitleBridge(
             title,
             Modifier.padding(bottom = 8.dp),
-            icon = if (title == "Keranjang") BnbIcons.Cart else BnbIcons.Check,
         ) {
             if (showClear) {
                 Box(
@@ -381,7 +384,9 @@ private fun CartBody(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
-            Modifier.wrapWidth(520.dp).padding(top = 6.dp, bottom = 16.dp),
+            // Hapus item: kartu di bawahnya naik halus, bukan melompat.
+            Modifier.wrapWidth(520.dp).padding(top = 6.dp, bottom = 16.dp)
+                .animateContentSize(androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing)),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (lines.isEmpty()) {
@@ -402,6 +407,7 @@ private fun EmptyCart(onGoMenu: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     Column(
         Modifier
+            .popIn()
             .padding(top = 6.dp)
             .fillMaxWidth()
             .background(BnbColors.White, shape)
@@ -527,7 +533,7 @@ private fun StepperButton(icon: ImageVector, description: String, onClick: () ->
 @Composable
 private fun CheckoutSkeleton() {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState(), flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.wrapWidth(520.dp).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {

@@ -112,7 +112,7 @@ internal fun CheckoutForm(
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(formScroll),
+            .verticalScroll(formScroll, flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.wrapWidth(520.dp).padding(top = 6.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {

@@ -68,8 +68,6 @@ import kotlinx.coroutines.CancellationException
 fun OrdersScreen(
     orders: List<StoredOrder>,
     products: List<Product>,
-    syncing: Boolean,
-    onRefresh: () -> Unit,
     onGoMenu: () -> Unit,
     loadReviews: suspend (String) -> List<OrderReview>,
     submitReview: suspend (String, String, Int, String?) -> Unit,
@@ -101,12 +99,8 @@ fun OrdersScreen(
     Box(modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
     // Judul "Pesanan Saya" terkunci di atas; hanya daftar pesanan yang scroll.
-    OrdersHeader(
-        syncing = syncing,
-        showRefresh = orders.isNotEmpty(),
-        onRefresh = onRefresh,
-        modifier = Modifier,
-    )
+    // Status diperbarui otomatis selama tab ini terbuka (lihat AppRoot), jadi tak ada tombol Perbarui.
+    OrdersHeader()
     LazyColumn(
         state = listState,
         flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling(),
@@ -152,32 +146,9 @@ fun OrdersScreen(
 }
 
 @Composable
-private fun OrdersHeader(syncing: Boolean, showRefresh: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier) {
+private fun OrdersHeader(modifier: Modifier = Modifier) {
     // Pita olive berjudul, sama dengan Beranda/Menu/Keranjang.
-    TitleBridge("Pesanan Saya", modifier, maxWidth = 640.dp, icon = com.bnbcemilan.app.ui.icons.BnbIcons.Orders) {
-        if (showRefresh) {
-            Box(
-                Modifier
-                    .align(Alignment.CenterEnd)
-                    .defaultMinSize(minHeight = 48.dp)
-                    .clickable(enabled = !syncing, role = Role.Button, onClick = onRefresh)
-                    .padding(horizontal = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (!syncing) {
-                        Icon(BnbIcons.Refresh, contentDescription = null, tint = Color(0xFFFFD08A), modifier = Modifier.size(16.dp))
-                    }
-                    Text(
-                        if (syncing) "Memperbarui…" else "Perbarui",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
-                        color = if (syncing) Color.White.copy(alpha = 0.7f) else Color(0xFFFFD08A),
-                    )
-                }
-            }
-        }
-    }
+    TitleBridge("Pesanan Saya", modifier, maxWidth = 640.dp)
 }
 
 @Composable

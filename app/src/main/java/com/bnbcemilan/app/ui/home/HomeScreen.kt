@@ -1,5 +1,9 @@
 package com.bnbcemilan.app.ui.home
 
+import androidx.compose.animation.using
+
+import com.bnbcemilan.app.ui.components.pressScale
+
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -106,11 +110,16 @@ import com.bnbcemilan.app.domain.MenuView
 import com.bnbcemilan.app.domain.model.Category
 import com.bnbcemilan.app.ui.components.ErrorState
 import com.bnbcemilan.app.ui.components.HomeSectionsSkeleton
+import com.bnbcemilan.app.ui.menu.BestSellerEmpty
 import com.bnbcemilan.app.ui.menu.ProductCard
 import com.bnbcemilan.app.ui.menu.ProductSheet
 import com.bnbcemilan.app.ui.menu.addMany
 import com.bnbcemilan.app.ui.menu.addedToast
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.bnbcemilan.app.ui.menu.LocalAddedFlash
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
 
 /**
  * Beranda: chip kategori dan baris menu geser per kategori (maks. 4 + tombol lihat semua).
@@ -143,6 +152,8 @@ fun HomeScreen(
         MenuRules.view(state.products, state.categories, safeCategory, query, state.bestSellerFill)
     }
 
+    val addedFlash = remember { com.bnbcemilan.app.ui.menu.AddedFlash() }
+
     fun handleAdd(productId: String) {
         val p = catalog.product(productId) ?: return
         val name = MenuRules.displayName(p)
@@ -155,6 +166,7 @@ fun HomeScreen(
 
     val homeScroll = rememberScrollState()
     com.bnbcemilan.app.ui.components.ResetOnTabLeave { homeScroll.scrollTo(0) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalAddedFlash provides addedFlash) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -179,6 +191,7 @@ fun HomeScreen(
         // Ruang untuk tab bar agar kartu terbawah tidak tertutup.
         Spacer(Modifier.height(bottomSpace + 16.dp))
     }
+    }
 
     detailId?.let { id ->
         val p = catalog.product(id)
@@ -194,6 +207,11 @@ fun HomeScreen(
                         val added = addMany(qty, p.id, optionId, addToCart)
                         detailId = null
                         showToast(if (added > 0) addedToast(catalog, p, optionId, added) else "Keranjang sudah penuh")
+                        if (added > 0) {
+                            // Tunggu lembar detail turun sebentar supaya perubahan + → ✓ terlihat di kartunya.
+                            delay(220)
+                            addedFlash.flash(p.id)
+                        }
                     }
                 },
                 onDismiss = { detailId = null },
@@ -207,6 +225,9 @@ fun HomeScreen(
 private const val HOME_MAX_ITEMS = 4
 private val HomeCardWidth = 168.dp
 private val HomeCardHeight = 198.dp
+
+private enum class HomePhase { LOADING, ERROR, READY }
+private data class HomeContent(val phase: HomePhase, val category: String, val view: MenuView)
 
 @Composable
 private fun HomeMenu(
@@ -250,27 +271,49 @@ private fun HomeMenu(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             scrollY = { scroll.value.toFloat() },
         )
-        when {
-            state.products.isEmpty() && state.status == CatalogStatus.ERROR -> ErrorState(
-                message = state.error ?: "Periksa koneksi internet lalu coba lagi.",
-                onRetry = onRetry,
-                retrying = state.refreshing,
-            )
-            state.products.isEmpty() -> HomeSectionsSkeleton(HomeCardWidth, HomeCardHeight)
-            view is MenuView.Empty -> Column(
-                Modifier.fillMaxWidth().padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(view.title, color = BnbColors.Dark, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                if (view.text.isNotEmpty()) {
-                    Text(view.text, color = BnbColors.Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+        // Ganti kategori (Semua <-> Best Seller) atau skeleton -> isi: memudar silang, tinggi menyesuaikan halus.
+        val phase = when {
+            state.products.isEmpty() && state.status == CatalogStatus.ERROR -> HomePhase.ERROR
+            state.products.isEmpty() -> HomePhase.LOADING
+            else -> HomePhase.READY
+        }
+        androidx.compose.animation.AnimatedContent(
+            targetState = HomeContent(phase, selected, view),
+            contentKey = { it.phase to it.category },
+            transitionSpec = {
+                (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(280, delayMillis = 80)) togetherWith
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160))) using
+                    androidx.compose.animation.SizeTransform(clip = false)
+            },
+            label = "homeContent",
+        ) { c ->
+            val v = c.view
+            Column(Modifier.fillMaxWidth()) {
+            when {
+                c.phase == HomePhase.ERROR -> ErrorState(
+                    message = state.error ?: "Periksa koneksi internet lalu coba lagi.",
+                    onRetry = onRetry,
+                    retrying = state.refreshing,
+                )
+                c.phase == HomePhase.LOADING -> HomeSectionsSkeleton(HomeCardWidth, HomeCardHeight)
+                v is MenuView.Empty -> Column(
+                    Modifier.fillMaxWidth().padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(v.title, color = BnbColors.Dark, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    if (v.text.isNotEmpty()) {
+                        Text(v.text, color = BnbColors.Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+                    }
+                }
+                v is MenuView.Sections -> v.sections.forEach { section ->
+                    if (section.isBestSeller && section.products.isEmpty()) {
+                        HomeBestSellerEmpty(section)
+                    } else if (section.products.isNotEmpty()) {
+                        HomeSection(section, if (query.isBlank()) HOME_MAX_ITEMS else Int.MAX_VALUE, { onOpenCategory(section.id) }, onOpenProduct, onAdd)
+                    }
                 }
             }
-            view is MenuView.Sections -> view.sections.forEach { section ->
-                if (section.products.isNotEmpty()) {
-                    HomeSection(section, if (query.isBlank()) HOME_MAX_ITEMS else Int.MAX_VALUE, { onOpenCategory(section.id) }, onOpenProduct, onAdd)
-                }
             }
         }
     }
@@ -355,25 +398,43 @@ private fun HomeChip(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(999.dp)
-    val bg = if (active) BnbColors.OliveDeep else BnbColors.White
-    val fg = if (active) BnbColors.White else BnbColors.Dark
+    val bg = androidx.compose.animation.animateColorAsState(if (active) BnbColors.OliveDeep else BnbColors.White, androidx.compose.animation.core.tween(220), label = "chipBg").value
+    val fg = androidx.compose.animation.animateColorAsState(if (active) BnbColors.White else BnbColors.Dark, androidx.compose.animation.core.tween(220), label = "chipFg").value
+    val line = androidx.compose.animation.animateColorAsState(if (active) BnbColors.OliveDeep else BnbColors.Line, androidx.compose.animation.core.tween(220), label = "chipLine").value
     Row(
         modifier
             .defaultMinSize(minHeight = 42.dp)
+            .pressScale(0.95f)
             .background(bg, shape)
-            .border(1.5.dp, if (active) BnbColors.OliveDeep else BnbColors.Line, shape)
+            .border(1.5.dp, line, shape)
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics { selected = active }
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
-        Icon(icon, contentDescription = null, tint = if (active) BnbColors.White else inactiveIconTint, modifier = Modifier.size(16.dp))
+        Icon(icon, contentDescription = null, tint = androidx.compose.animation.animateColorAsState(if (active) BnbColors.White else inactiveIconTint, androidx.compose.animation.core.tween(220), label = "chipIcon").value, modifier = Modifier.size(16.dp))
         Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
 private const val ROW_IDLE_RESET_MS = 5_000L
+
+/** Best Seller belum ada isinya: judul tetap tampil + kotak penjelasan, sama dengan tab Menu. */
+@Composable
+private fun HomeBestSellerEmpty(section: MenuSection) {
+    Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+        Row(
+            Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp).semantics { heading() },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(BnbIcons.Flame, contentDescription = null, tint = BnbColors.Orange, modifier = Modifier.size(26.dp))
+            Text(section.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = BnbColors.Dark)
+        }
+        BestSellerEmpty(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+    }
+}
 
 /** Satu kategori: judul + baris geser (maks. 4 menu) + tombol bulat ">" di ujung kanan. */
 @Composable
@@ -400,12 +461,26 @@ private fun HomeSection(
         }
         // Baris menu yang digeser kembali ke awal bila 5 detik tak disentuh; ganti tab = langsung ke awal.
         val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
-        val away = rowState.firstVisibleItemIndex > 0 || rowState.firstVisibleItemScrollOffset > 0
-        LaunchedEffect(away, rowState.isScrollInProgress) {
-            if (away && !rowState.isScrollInProgress) {
-                kotlinx.coroutines.delay(ROW_IDLE_RESET_MS)
-                rowState.animateScrollToItem(0)
+        // Dulu: LaunchedEffect berkunci isScrollInProgress, padahal animasi balik ke awal itu sendiri membuat
+        // isScrollInProgress = true -> efek dimulai ulang -> animasinya terbatalkan (cuma bergeser sedikit).
+        // Sekarang: pantau lewat snapshotFlow dan abaikan perubahan selama animasi otomatis berjalan.
+        LaunchedEffect(rowState) {
+            var autoResetting = false
+            androidx.compose.runtime.snapshotFlow {
+                rowState.isScrollInProgress to (rowState.firstVisibleItemIndex > 0 || rowState.firstVisibleItemScrollOffset > 0)
             }
+                .filter { !autoResetting }
+                .collectLatest { (scrolling, away) ->
+                    if (!scrolling && away) {
+                        kotlinx.coroutines.delay(ROW_IDLE_RESET_MS)
+                        autoResetting = true
+                        try {
+                            rowState.animateScrollToItem(0)
+                        } finally {
+                            autoResetting = false
+                        }
+                    }
+                }
         }
         com.bnbcemilan.app.ui.components.ResetOnTabLeave { rowState.scrollToItem(0) }
         LazyRow(

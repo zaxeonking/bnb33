@@ -16,15 +16,25 @@ val appVersionCode: Int = (findProperty("VERSION_CODE") as String?)?.toIntOrNull
 // ---- Penandatanganan APK release ----
 // Kredensial dibaca dari -P... atau variabel lingkungan (diisi workflow dari GitHub Secrets).
 // Bila tidak lengkap, build release tetap jalan dan ditandatangani kunci debug (untuk uji saja).
-fun signingValue(name: String): String? =
+fun envValue(name: String): String? =
     (findProperty(name) as String?)?.takeIf { it.isNotBlank() }
         ?: System.getenv(name)?.takeIf { it.isNotBlank() }
 
-val releaseKeystore = signingValue("KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
-val releaseStorePassword = signingValue("KEYSTORE_PASSWORD")
-val releaseKeyAlias = signingValue("KEY_ALIAS")
-val releaseKeyPassword = signingValue("KEY_PASSWORD") ?: releaseStorePassword
+val releaseKeystore = envValue("KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
+val releaseStorePassword = envValue("KEYSTORE_PASSWORD")
+val releaseKeyAlias = envValue("KEY_ALIAS")
+val releaseKeyPassword = envValue("KEY_PASSWORD") ?: releaseStorePassword
 val hasReleaseSigning = releaseKeystore != null && releaseStorePassword != null && releaseKeyAlias != null
+
+// ---- Konfigurasi Firebase (FCM) ----
+// Tanpa plugin google-services (tak perlu google-services.json di repo): empat nilai ini dibaca dari
+// -P... atau variabel lingkungan (GitHub Secrets). Bila ada yang kosong, FCM nonaktif dan app tetap
+// jalan (notifikasi latar tetap lewat WorkManager). Nilainya ada di google-services.json dari Firebase Console.
+fun fbValue(name: String): String = (envValue(name) ?: "").replace("\"", "").trim()
+val fbApiKey = fbValue("FIREBASE_API_KEY")
+val fbAppId = fbValue("FIREBASE_APP_ID")
+val fbProjectId = fbValue("FIREBASE_PROJECT_ID")
+val fbSenderId = fbValue("FIREBASE_SENDER_ID")
 
 android {
     namespace = "com.bnbcemilan.app"
@@ -35,8 +45,12 @@ android {
         minSdk = 23
         targetSdk = 36
         versionCode = appVersionCode
-        versionName = "0.7.0"
+        versionName = "0.8.0"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        buildConfigField("String", "FIREBASE_API_KEY", "\"$fbApiKey\"")
+        buildConfigField("String", "FIREBASE_APP_ID", "\"$fbAppId\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"$fbProjectId\"")
+        buildConfigField("String", "FIREBASE_SENDER_ID", "\"$fbSenderId\"")
     }
 
     buildFeatures {
@@ -103,6 +117,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
