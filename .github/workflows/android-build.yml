@@ -139,7 +139,7 @@ jobs:
         run: |
           {
             echo "## Build berhasil"
-            echo "APK release bertanda tangan diunggah ke tab **Releases** (tag latest)."
+            echo "APK release bertanda tangan diunggah ke tab **Releases** (tag v1.0.0)."
             echo "Server: \`${API_BASE_URL:-https://bnb33.vercel.app (default)}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -149,16 +149,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
-          NAME="BnB-Cemilan-build${{ github.run_number }}.apk"
+          NAME="BnB Cemilan.apk"
           cp "$APK" "$NAME"
-          TAG="latest"
+          TAG="v1.0.0"
           # Satu release bergulir: hapus yang lama supaya tidak menumpuk
           gh release delete "$TAG" --cleanup-tag --yes || true
+          gh release delete latest --cleanup-tag --yes || true
           gh release delete debug-latest --cleanup-tag --yes || true
-          gh release create "$TAG" "$NAME" \
+          gh release create "$TAG" "$NAME#BnB Cemilan.apk" \
             --target "${{ github.sha }}" \
-            --title "Build #${{ github.run_number }}" \
-            --notes "APK release bertanda tangan dari commit ${{ github.sha }} (run #${{ github.run_number }})."
+            --title "BnB Cemilan $TAG" \
+            --notes "APK release bertanda tangan v1.0.0 dari commit ${{ github.sha }} (run #${{ github.run_number }})."
           URL=$(gh release view "$TAG" --json url --jq .url)
           echo "APK: $URL" >> "$GITHUB_STEP_SUMMARY"
           echo "Unduh APK di: $URL"

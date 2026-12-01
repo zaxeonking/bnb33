@@ -50,7 +50,7 @@ android {
         minSdk = 23
         targetSdk = 36
         versionCode = appVersionCode
-        versionName = "0.8.0"
+        versionName = "1.0.0"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("String", "FIREBASE_API_KEY", "\"$fbApiKey\"")
         buildConfigField("String", "FIREBASE_APP_ID", "\"$fbAppId\"")
