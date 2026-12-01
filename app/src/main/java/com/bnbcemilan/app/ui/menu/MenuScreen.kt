@@ -33,8 +33,8 @@ import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.bnbcemilan.app.ui.components.HeaderBridge
 import com.bnbcemilan.app.ui.components.ScrollToTopButton
-import com.bnbcemilan.app.ui.glass.GlassScaffold
 import com.bnbcemilan.app.ui.icons.BnbIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -99,6 +99,7 @@ internal fun menuCategory(current: String, categories: List<com.bnbcemilan.app.d
  * Tab Menu: pencarian, chip kategori, grid produk per kategori, sheet variasi & detail.
  * [addToCart] mengembalikan false bila ditolak (mis. keranjang penuh).
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun MenuScreen(
     state: CatalogState,
@@ -181,26 +182,27 @@ fun MenuScreen(
         detailId = p.id
     }
 
-    Box(modifier.fillMaxSize()) {
-    GlassScaffold(
-        modifier = Modifier,
-        showHeader = true,
-        scrollFraction = {
-            if (listState.firstVisibleItemIndex > 0) 1f
-            else (listState.firstVisibleItemScrollOffset / 48f).coerceIn(0f, 1f)
-        },
-        header = {
-          Column(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 1200.dp).fillMaxWidth()) {
-            SearchField(
-                value = query,
-                onChange = { query = it },
-                onSearch = { focus.clearFocus() },
-                focusRequester = searchFocus,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-            )
+    // Kolom cari duduk di tepi pita olive (HeaderBridge) dan ikut menggulir masuk ke belakang header
+    // utama; chip kategori menempel (sticky) tepat di bawah header setelah kolom cari lewat.
+    val menuTop: @Composable () -> Unit = {
+        HeaderBridge {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                SearchField(
+                    value = query,
+                    onChange = { query = it },
+                    onSearch = { focus.clearFocus() },
+                    focusRequester = searchFocus,
+                    modifier = Modifier.widthIn(max = 1200.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                )
+            }
+        }
+    }
+    val chipRow: @Composable () -> Unit = {
+        Box(Modifier.fillMaxWidth().background(BnbColors.Cream), contentAlignment = Alignment.TopCenter) {
             LazyRow(
                 state = chipState,
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 10.dp),
+                modifier = Modifier.widthIn(max = 1200.dp).fillMaxWidth(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 itemsIndexed(chips, key = { _, c -> c.id }) { _, c ->
@@ -209,17 +211,21 @@ fun MenuScreen(
                     })
                 }
             }
-          }
-        },
-    ) { headerHeight ->
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        }
+    }
+
+    Box(modifier.fillMaxSize()) {
+      Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val contentWidth = if (maxWidth > 1200.dp) 1200.dp else maxWidth
             val columns = gridColumns(contentWidth)
             when {
                 state.products.isEmpty() && state.status == CatalogStatus.ERROR -> Column(
-                    Modifier.fillMaxSize().padding(top = headerHeight),
+                    Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    menuTop()
+                    chipRow()
                     ErrorState(
                         message = state.error ?: "Periksa koneksi internet lalu coba lagi.",
                         onRetry = onRetry,
@@ -227,13 +233,19 @@ fun MenuScreen(
                     )
                 }
                 state.products.isEmpty() && state.status == CatalogStatus.LOADING ->
-                    Box(Modifier.fillMaxSize().padding(top = headerHeight)) { LoadingState("Memuat menu…") }
+                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        menuTop()
+                        chipRow()
+                        Box(Modifier.weight(1f).fillMaxWidth()) { LoadingState("Memuat menu…") }
+                    }
                 else -> LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    contentPadding = PaddingValues(top = headerHeight + 6.dp, bottom = bottomSpace + 16.dp),
+                    contentPadding = PaddingValues(top = 0.dp, bottom = bottomSpace + 16.dp),
                 ) {
+                    item(key = "top") { menuTop() }
+                    stickyHeader(key = "chips") { chipRow() }
                     when (view) {
                         is MenuView.Empty -> item(key = "empty") {
                             EmptyBox(view, Modifier.widthIn(max = 1200.dp).fillMaxWidth().padding(horizontal = 16.dp))
@@ -245,9 +257,9 @@ fun MenuScreen(
                 }
             }
         }
-    }
+      }
 
-    val showTop by remember { derivedStateOf { listState.firstVisibleItemIndex >= 2 } }
+    val showTop by remember { derivedStateOf { listState.firstVisibleItemIndex >= 3 } }
     ScrollToTopButton(
         visible = showTop,
         onClick = { scope.launch { listState.animateScrollToItem(0) } },

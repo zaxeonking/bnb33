@@ -20,7 +20,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import com.bnbcemilan.app.ui.glass.GlassScaffold
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.zIndex
+import com.bnbcemilan.app.ui.components.HeaderBridge
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -163,33 +167,12 @@ fun HomeScreen(
     BackHandler(enabled = panel != null) { panelName = null }
 
     val homeScroll = rememberScrollState()
-    // Kolom cari + chip kategori melayang sebagai kaca di atas isi, hanya saat tidak ada panel terbuka.
-    GlassScaffold(
-        modifier = modifier,
-        showHeader = panel == null,
-        scrollFraction = { (homeScroll.value / 48f).coerceIn(0f, 1f) },
-        header = {
-            Column(Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().widthIn(max = 1200.dp).padding(top = 4.dp, bottom = 4.dp)) {
-                HomeSearch(
-                    onClick = onOpenSearch,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                )
-                HomeChips(
-                    bestSellerReady = state.bestSellerReady,
-                    selected = safeCategory,
-                    onSelect = { category = it },
-                    onOpenMenu = onOpenMenu,
-                )
-            }
-        },
-    ) { headerHeight ->
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .verticalScroll(homeScroll),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(headerHeight))
         AnimatedContent(
             targetState = panel,
             transitionSpec = {
@@ -201,6 +184,7 @@ fun HomeScreen(
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (shown == null) {
                     HomeMenu(
+                        scroll = homeScroll,
                         state = state,
                         view = view,
                         query = query,
@@ -228,7 +212,6 @@ fun HomeScreen(
 
         HomeFooter(bottomSpace)
     }
-    }
 
     detailId?.let { id ->
         val p = catalog.product(id)
@@ -255,11 +238,12 @@ fun HomeScreen(
 // ------------------------------------------------------------------ Menu di beranda
 
 private const val HOME_MAX_ITEMS = 4
-private val HomeCardWidth = 196.dp
-private val HomeCardHeight = 256.dp
+private val HomeCardWidth = 168.dp
+private val HomeCardHeight = 226.dp
 
 @Composable
 private fun HomeMenu(
+    scroll: androidx.compose.foundation.ScrollState,
     state: CatalogState,
     view: MenuView,
     query: String,
@@ -273,7 +257,27 @@ private fun HomeMenu(
     onOpenProduct: (String) -> Unit,
     onAdd: (String) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().widthIn(max = 1200.dp).padding(top = 4.dp)) {
+    Column(Modifier.fillMaxWidth().widthIn(max = 1200.dp)) {
+        // Pita olive bersambung dengan header utama; kolom cari di tepinya, ikut menggulir ke belakang header.
+        HeaderBridge {
+            HomeSearch(
+                onClick = onOpenSearch,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            )
+        }
+        // Chip kategori menempel di bawah header setelah kolom cari lewat (sticky lewat translationY).
+        var chipsTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        HomeChips(
+            bestSellerReady = state.bestSellerReady,
+            selected = selected,
+            onSelect = onSelect,
+            onOpenMenu = onOpenMenu,
+            modifier = Modifier
+                .zIndex(1f)
+                .onPlaced { chipsTop = it.positionInParent().y }
+                .graphicsLayer { translationY = (scroll.value - chipsTop).coerceAtLeast(0f) }
+                .background(BnbColors.Cream),
+        )
         HomeBanner(
             onOrder = onOpenMenu,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -332,9 +336,10 @@ private fun HomeChips(
     selected: String,
     onSelect: (String) -> Unit,
     onOpenMenu: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

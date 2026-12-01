@@ -50,22 +50,16 @@ fun AppHeader(
     modifier: Modifier = Modifier,
 ) {
     // Tema sama dengan layar istirahat: gradasi olive + dua lingkaran putih transparan.
-    val bandShape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+    // Bawah rata + warna akhir = Olive, supaya menyatu mulus dengan HeaderBridge di bawahnya.
     Box(
         modifier
             .fillMaxWidth()
-            .shadow(8.dp, bandShape, clip = false, ambientColor = Color(0x40000000), spotColor = Color(0x40000000))
-            .clip(bandShape)
+            .clip(androidx.compose.ui.graphics.RectangleShape)
             .drawBehind {
                 drawRect(
-                    brush = Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0f to Color(0xFF6B8A3A),
-                            0.38f to BnbColors.Olive,
-                            1f to BnbColors.OliveDeep,
-                        ),
-                        center = Offset(size.width / 2f, 0f),
-                        radius = size.width * 1.1f,
+                    brush = Brush.verticalGradient(
+                        0f to Color(0xFF6B8A3A),
+                        1f to BnbColors.Olive,
                     )
                 )
                 drawCircle(Color.White.copy(alpha = 0.09f), 90.dp.toPx(), Offset(size.width - 10.dp.toPx(), size.height))
@@ -76,14 +70,14 @@ fun AppHeader(
         modifier = Modifier
             .statusBarsPadding()
             .wrapWidth()
-            .padding(top = 10.dp, bottom = 16.dp),
+            .padding(top = 8.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val logoShape = RoundedCornerShape(18.dp)
         Box(
             Modifier
-                .size(62.dp)
+                .size(56.dp)
                 .shadow(6.dp, logoShape, clip = false, ambientColor = Color(0x40000000), spotColor = Color(0x40000000))
                 .background(BnbColors.Cream, logoShape),
             contentAlignment = Alignment.Center,
@@ -92,7 +86,7 @@ fun AppHeader(
                 painter = painterResource(R.drawable.logo),
                 contentDescription = "BnB Cemilan",
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.size(50.dp),
+                modifier = Modifier.size(45.dp),
             )
         }
         Column(Modifier.weight(1f)) {
