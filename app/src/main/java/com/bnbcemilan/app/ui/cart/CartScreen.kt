@@ -69,6 +69,7 @@ import com.bnbcemilan.app.domain.CartRules
 import com.bnbcemilan.app.domain.PayMethod
 import com.bnbcemilan.app.domain.model.CartEntry
 import com.bnbcemilan.app.domain.model.CartLine
+import com.bnbcemilan.app.ui.components.TitleBridge
 import com.bnbcemilan.app.ui.components.BnbButton
 import com.bnbcemilan.app.ui.components.Clipboard
 import com.bnbcemilan.app.ui.components.ErrorState
@@ -180,6 +181,8 @@ fun CartScreen(
             showClear = step == CartStep.CART && lines.isNotEmpty(),
             onClear = { confirmClear = true },
             showLock = step == CartStep.CHECKOUT,
+            // Header utama tampil (keranjang/sukses): judul duduk di pita olive seperti Beranda & Menu.
+            bridge = step == CartStep.CART || step == CartStep.SUCCESS,
         )
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -193,6 +196,7 @@ fun CartScreen(
                     onDec = onDec,
                     onRemove = onRemove,
                     onRetryCatalog = onRetryCatalog,
+                    onGoMenu = onGoMenu,
                 )
                 CartStep.SKELETON -> CheckoutSkeleton()
                 CartStep.CHECKOUT -> CheckoutForm(checkout, lines, total)
@@ -247,9 +251,6 @@ fun CartScreen(
                 TotalRow("Total pembayaran ($count item)", total)
                 BnbButton("Lanjut Pesan", { checkout.goCheckout() }, Modifier.fillMaxWidth(), trailingIcon = BnbIcons.Arrow)
             }
-            step == CartStep.CART && entries.isEmpty() -> FooterBox(footerBottom) {
-                BnbButton("Lihat Menu", onGoMenu, Modifier.fillMaxWidth(), color = BnbColors.Olive)
-            }
             step == CartStep.CHECKOUT -> FooterBox(footerBottom) {
                 TotalRow("Total Pembayaran", total, strong = true)
                 SlideToOrder(
@@ -277,7 +278,24 @@ private fun TitleRow(
     showClear: Boolean,
     onClear: () -> Unit,
     showLock: Boolean = false,
+    bridge: Boolean = false,
 ) {
+    if (bridge) {
+        TitleBridge(title, Modifier.padding(bottom = 8.dp)) {
+            if (showClear) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(44.dp)
+                        .clickable(role = Role.Button, onClickLabel = "Kosongkan keranjang", onClick = onClear),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(BnbIcons.Trash, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                }
+            }
+        }
+        return
+    }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Box(Modifier.wrapWidth(520.dp).height(56.dp)) {
             if (showBack) {
@@ -296,7 +314,7 @@ private fun TitleRow(
             }
             if (skeletonTitle) {
                 Skel(Modifier.align(Alignment.Center), height = 24.dp, widthFraction = 0.45f)
-            } else {
+            } else if (title.isNotEmpty()) {
                 Text(
                     title,
                     fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = BnbColors.OliveDeep,
@@ -333,6 +351,7 @@ private fun CartBody(
     onDec: (String) -> Unit,
     onRemove: (String) -> Unit,
     onRetryCatalog: () -> Unit,
+    onGoMenu: () -> Unit,
 ) {
     // Keranjang tersimpan tetapi katalog belum ada: jangan tampilkan "kosong" yang menyesatkan.
     if (hasEntries && !catalogReady) {
@@ -357,7 +376,7 @@ private fun CartBody(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (lines.isEmpty()) {
-                EmptyCart()
+                EmptyCart(onGoMenu)
             } else {
                 lines.forEach { line -> CartLineCard(line, onInc, onDec, onRemove) }
             }
@@ -366,7 +385,7 @@ private fun CartBody(
 }
 
 @Composable
-private fun EmptyCart() {
+private fun EmptyCart(onGoMenu: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     Column(
         Modifier
@@ -387,6 +406,8 @@ private fun EmptyCart() {
         Spacer(Modifier.height(10.dp))
         Text("Keranjang masih kosong", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BnbColors.Dark)
         Text("Yuk pilih jajanan favoritmu!", fontSize = 14.sp, color = BnbColors.Muted, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(10.dp))
+        BnbButton("Lihat Menu", onGoMenu, color = BnbColors.Olive)
     }
 }
 

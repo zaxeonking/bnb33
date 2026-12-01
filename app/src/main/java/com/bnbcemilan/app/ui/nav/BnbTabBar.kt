@@ -90,7 +90,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.bnbcemilan.app.ui.components.CountBadge
+import com.bnbcemilan.app.ui.components.CartBasketCount
 import com.bnbcemilan.app.ui.components.rememberReducedMotion
 import com.bnbcemilan.app.ui.glass.GlassBackdrop
 import com.bnbcemilan.app.ui.glass.drawGlassBubble
@@ -105,6 +105,9 @@ private val Protrude = 18.dp
 private val CenterDia = 58.dp
 private val CenterRing = 5.dp
 private val HeaderGold = Color(0xFFFFD08A)
+/** Warna bayangan cekungan (oranye sangat tua) dan isi ikon yang "masuk" (krem hangat, sedikit redup). */
+private val DeepShade = Color(0xFF5A2D00)
+private val IconInset = Color(0xFFFFF1DC)
 
 /**
  * Ruang dari tepi bawah (di atas bilah navigasi sistem) sampai puncak tombol tengah yang menonjol:
@@ -554,17 +557,34 @@ private fun CenterTabItem(
                     .fillMaxSize()
                     .clip(CircleShape)
                     .background(Brush.verticalGradient(listOf(BnbColors.Orange, BnbColors.OrangeDeep)))
-                    .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+                    // Bayangan dalam: tepi lingkaran menggelap, sedikit lebih kuat di atas, seperti cekungan.
+                    .drawWithContent {
+                        drawContent()
+                        drawCircle(
+                            Brush.radialGradient(
+                                0.62f to Color.Transparent,
+                                1f to DeepShade.copy(alpha = 0.42f),
+                                center = Offset(size.width / 2f, size.height * 0.58f),
+                                radius = size.minDimension * 0.62f,
+                            ),
+                        )
+                    }
+                    // Border cekung: gelap di atas, terang di bawah (kebalikan border timbul).
+                    .border(
+                        2.dp,
+                        Brush.verticalGradient(listOf(DeepShade.copy(alpha = 0.7f), Color.White.copy(alpha = 0.45f))),
+                        CircleShape,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = BnbIcons.Cart,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(26.dp),
-                )
+                // Ikon keranjang terpahat masuk: tepi atas-kiri gelap, tepi bawah-kanan terang.
+                val cart = BnbIcons.Cart
+                Icon(cart, null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(26.dp).offset(0.9.dp, 0.9.dp))
+                Icon(cart, null, tint = DeepShade.copy(alpha = 0.75f), modifier = Modifier.size(26.dp).offset((-0.9).dp, (-0.9).dp))
+                Icon(cart, null, tint = IconInset, modifier = Modifier.size(26.dp))
+                // Angka di dalam badan keranjang (tengah isi keranjang pada ikon 26 dp), bukan di pojok.
+                CartBasketCount(count = badge, modifier = Modifier.offset(x = 2.dp, y = (-1).dp))
             }
-            CountBadge(count = badge, modifier = Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp))
         }
         Text(
             text = AppTab.CART.label,

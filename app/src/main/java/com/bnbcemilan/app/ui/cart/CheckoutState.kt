@@ -13,6 +13,7 @@ import com.bnbcemilan.app.data.api.BnbApi
 import com.bnbcemilan.app.data.repo.CatalogRepo
 import com.bnbcemilan.app.data.store.CartStore
 import com.bnbcemilan.app.data.store.OrderStore
+import com.bnbcemilan.app.data.store.ProfileStore
 import com.bnbcemilan.app.data.store.StoredOrder
 import com.bnbcemilan.app.domain.Checkout
 import com.bnbcemilan.app.domain.Kelas
@@ -63,6 +64,7 @@ class CheckoutState(
     private val api: BnbApi,
     private val cartStore: CartStore,
     private val orderStore: OrderStore,
+    private val profileStore: ProfileStore,
     private val catalogRepo: CatalogRepo,
     private val scope: CoroutineScope,
     private val appContext: Context,
@@ -78,6 +80,22 @@ class CheckoutState(
         private set
     var pickup by mutableStateOf(PickupMethod.SELF)
     var note by mutableStateOf("")
+
+    // Nama & kelas bawaan dari Profil: mengisi form selama belum diubah pelanggan di form ini.
+    // Bila pelanggan sudah mengganti isinya, perubahan profil berikutnya tidak menimpanya.
+    private var autoName = ""
+    private var autoKelas = ""
+
+    init {
+        scope.launch {
+            profileStore.profile.collect { p ->
+                if (name == autoName) name = p.name
+                if (kelas == autoKelas && (p.kelas.isEmpty() || Kelas.isValid(p.kelas))) kelas = p.kelas
+                autoName = p.name
+                autoKelas = p.kelas
+            }
+        }
+    }
 
     // ---- pembayaran
     var payMethod by mutableStateOf<PayMethod?>(null)

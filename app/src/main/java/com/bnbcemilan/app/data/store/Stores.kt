@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.bnbcemilan.app.domain.CartRules
 import com.bnbcemilan.app.domain.Catalog
 import com.bnbcemilan.app.domain.model.CartEntry
@@ -96,5 +97,24 @@ class PrefStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setNotifPermissionAsked() {
         dataStore.edit { it[askedKey] = true }
+    }
+}
+
+/** Data diri bawaan (nama & kelas), disimpan hanya di perangkat. Mengisi form checkout otomatis. */
+data class UserProfile(val name: String = "", val kelas: String = "")
+
+class ProfileStore(private val dataStore: DataStore<Preferences>) {
+    private val nameKey = stringPreferencesKey("profile_name")
+    private val kelasKey = stringPreferencesKey("profile_kelas")
+
+    val profile: Flow<UserProfile> = dataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .map { UserProfile(name = it[nameKey] ?: "", kelas = it[kelasKey] ?: "") }
+
+    suspend fun save(name: String, kelas: String) {
+        dataStore.edit {
+            it[nameKey] = name
+            it[kelasKey] = kelas
+        }
     }
 }

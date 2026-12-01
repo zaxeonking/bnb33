@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import com.bnbcemilan.app.ui.components.TitleBridge
 import com.bnbcemilan.app.ui.components.ScrollToTopButton
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -100,13 +101,13 @@ fun OrdersScreen(
         syncing = syncing,
         showRefresh = orders.isNotEmpty(),
         onRefresh = onRefresh,
-        modifier = Modifier.wrapWidth(640.dp),
+        modifier = Modifier,
     )
     LazyColumn(
         state = listState,
         modifier = Modifier.weight(1f).fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = PaddingValues(top = 8.dp, bottom = bottomSpace + 12.dp),
+        contentPadding = PaddingValues(top = 16.dp, bottom = bottomSpace + 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (orders.isEmpty()) {
@@ -147,17 +148,12 @@ fun OrdersScreen(
 
 @Composable
 private fun OrdersHeader(syncing: Boolean, showRefresh: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            "Pesanan Saya",
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 22.sp,
-            color = BnbColors.OliveDeep,
-            modifier = Modifier.weight(1f),
-        )
+    // Pita olive berjudul, sama dengan Beranda/Menu/Keranjang.
+    TitleBridge("Pesanan Saya", modifier, maxWidth = 640.dp) {
         if (showRefresh) {
             Box(
                 Modifier
+                    .align(Alignment.CenterEnd)
                     .defaultMinSize(minHeight = 48.dp)
                     .clickable(enabled = !syncing, role = Role.Button, onClick = onRefresh)
                     .padding(horizontal = 8.dp),
@@ -165,13 +161,13 @@ private fun OrdersHeader(syncing: Boolean, showRefresh: Boolean, onRefresh: () -
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (!syncing) {
-                        Icon(BnbIcons.Refresh, contentDescription = null, tint = BnbColors.Orange, modifier = Modifier.size(16.dp))
+                        Icon(BnbIcons.Refresh, contentDescription = null, tint = Color(0xFFFFD08A), modifier = Modifier.size(16.dp))
                     }
                     Text(
                         if (syncing) "Memperbarui…" else "Perbarui",
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp,
-                        color = if (syncing) BnbColors.Muted else BnbColors.Orange,
+                        color = if (syncing) Color.White.copy(alpha = 0.7f) else Color(0xFFFFD08A),
                     )
                 }
             }
@@ -181,13 +177,28 @@ private fun OrdersHeader(syncing: Boolean, showRefresh: Boolean, onRefresh: () -
 
 @Composable
 private fun EmptyOrders(onGoMenu: () -> Unit, modifier: Modifier = Modifier) {
+    // Kotak putih bergaris, sama dengan keadaan kosong di Keranjang.
+    val shape = RoundedCornerShape(22.dp)
     Column(
-        modifier.padding(top = 28.dp),
+        modifier
+            .fillMaxWidth()
+            .background(BnbColors.White, shape)
+            .border(1.dp, BnbColors.Line.copy(alpha = 0.7f), shape)
+            .padding(horizontal = 16.dp, vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(BnbIcons.Orders, contentDescription = null, tint = BnbColors.Muted, modifier = Modifier.size(44.dp))
-        Text("Belum ada pesanan", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = BnbColors.OliveDeep)
+        Box(
+            Modifier.size(72.dp).background(
+                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFF6EAD2), Color(0xFFE7D3AE))),
+                CircleShape,
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(BnbIcons.Orders, contentDescription = null, tint = BnbColors.Brown.copy(alpha = 0.6f), modifier = Modifier.size(34.dp))
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("Belum ada pesanan", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BnbColors.Dark)
         Text(
             "Pesanan yang kamu buat akan muncul di sini, lengkap dengan status terbarunya.",
             fontSize = 14.sp,
@@ -195,7 +206,7 @@ private fun EmptyOrders(onGoMenu: () -> Unit, modifier: Modifier = Modifier) {
             color = BnbColors.Muted,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(10.dp))
         BnbButton("Lihat Menu", onGoMenu, color = BnbColors.Olive)
     }
 }
@@ -267,7 +278,7 @@ private fun OrderCard(order: StoredOrder, reviewed: Boolean, onReview: () -> Uni
 }
 
 @Composable
-private fun StageChip(order: StoredOrder) {
+internal fun StageChip(order: StoredOrder) {
     val stage = order.stage
     val (bg, fg) = when (stage) {
         Stage.PENDING -> Color(0xFFFFF4E0) to BnbColors.OrangeDeep

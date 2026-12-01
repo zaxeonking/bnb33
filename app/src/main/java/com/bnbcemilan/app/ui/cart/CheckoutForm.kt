@@ -244,7 +244,7 @@ internal fun CheckoutForm(
 
 /** Kolom Kelas: tampak seperti input (ikon + label kecil + panah), tetapi hanya membuka keypad kelas. */
 @Composable
-private fun KelasField(value: String, active: Boolean, isError: Boolean, onClick: () -> Unit) {
+internal fun KelasField(value: String, active: Boolean, isError: Boolean, onClick: () -> Unit) {
     FieldFrame(
         isError = isError,
         active = active,

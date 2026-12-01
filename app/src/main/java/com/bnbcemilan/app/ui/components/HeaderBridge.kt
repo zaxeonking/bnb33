@@ -1,6 +1,17 @@
 package com.bnbcemilan.app.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -36,4 +47,36 @@ fun HeaderBridge(modifier: Modifier = Modifier, content: @Composable () -> Unit)
                 drawPath(path, BnbColors.Olive)
             },
     ) { content() }
+}
+
+/**
+ * Pita judul halaman (Keranjang, Pesanan, Profil): pita olive bersambung dengan header utama dan
+ * berujung bawah membulat 28 dp, sama dengan pita di Beranda dan Menu. Judul putih di tengah;
+ * [trailing] untuk tombol di sisi kanan (pakai Modifier.align(Alignment.CenterEnd)).
+ */
+@Composable
+fun TitleBridge(
+    title: String,
+    modifier: Modifier = Modifier,
+    maxWidth: Dp = 520.dp,
+    trailing: @Composable BoxScope.() -> Unit = {},
+) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+            .background(BnbColors.Olive),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Box(Modifier.wrapWidth(maxWidth).height(56.dp)) {
+            Text(
+                title,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 20.sp,
+                color = Color.White,
+                modifier = Modifier.align(Alignment.Center),
+            )
+            trailing()
+        }
+    }
 }

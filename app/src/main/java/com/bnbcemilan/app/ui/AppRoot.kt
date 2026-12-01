@@ -86,6 +86,8 @@ fun AppRoot(container: AppContainer) {
     val notifs by container.notifStore.notifs.collectAsState(initial = emptyList())
     val unread by container.notifStore.unreadCount.collectAsState(initial = 0)
     val orders by container.orderStore.orders.collectAsState(initial = emptyList())
+    val profile by container.profileStore.profile.collectAsState(initial = com.bnbcemilan.app.data.store.UserProfile())
+    var profileKeypadOpen by remember { mutableStateOf(false) }
     val syncing by container.statusSync.syncing.collectAsState()
     val navRequest by container.navRequests.collectAsState()
     val cartCount = remember(cart) { CartRules.count(cart) }
@@ -111,6 +113,8 @@ fun AppRoot(container: AppContainer) {
             container.navRequests.value = null
         }
     }
+    // Keypad kelas di Profil menutup bila pindah tab.
+    LaunchedEffect(tab) { if (tab != AppTab.PROFILE) profileKeypadOpen = false }
     // Membuka tab Pesanan = sinkron status segera (diredam bila baru saja sinkron).
     LaunchedEffect(tab) {
         if (tab == AppTab.ORDERS) container.statusSync.sync(minGapMs = 3_000L)
@@ -280,7 +284,20 @@ fun AppRoot(container: AppContainer) {
                             },
                             bottomSpace = bottomSpace,
                         )
-                        AppTab.PROFILE -> ProfileScreen(bottomSpace = bottomSpace)
+                        AppTab.PROFILE -> ProfileScreen(
+                            profile = profile,
+                            orders = orders,
+                            keypadOpen = profileKeypadOpen,
+                            onKeypadOpenChange = { profileKeypadOpen = it },
+                            onSave = { n, k ->
+                                scope.launch {
+                                    container.profileStore.save(n, k)
+                                    toast.show("Profil disimpan")
+                                }
+                            },
+                            onSeeAllOrders = { tab = AppTab.ORDERS },
+                            bottomSpace = bottomSpace,
+                        )
                     }
                   }
                   }
@@ -288,7 +305,7 @@ fun AppRoot(container: AppContainer) {
             }
         }
 
-        if (!imeVisible && !checkout.keypadOpen && !hdrHidden) {
+        if (!imeVisible && !checkout.keypadOpen && !profileKeypadOpen && !hdrHidden) {
             BnbTabBar(
                 selected = tab,
                 cartCount = cartCount,

@@ -59,6 +59,7 @@ import com.bnbcemilan.app.domain.MenuRules
 import com.bnbcemilan.app.domain.VariantPick
 import com.bnbcemilan.app.domain.model.Product
 import com.bnbcemilan.app.domain.model.VariantOption
+import com.bnbcemilan.app.ui.components.insetSurface
 import com.bnbcemilan.app.ui.icons.BnbIcons
 import com.bnbcemilan.app.ui.components.StarRow
 import com.bnbcemilan.app.ui.theme.BnbColors
@@ -296,9 +297,12 @@ private fun VariantChip(option: VariantOption, selected: Boolean, onSelect: () -
     Row(
         Modifier
             .defaultMinSize(minHeight = 44.dp)
-            .background(if (selected) BnbColors.OliveDeep else BnbColors.Cream, shape)
-            .border(if (selected) 2.dp else 1.5.dp, if (selected) BnbColors.OliveDeep else CardBorder, shape)
-            .clip(shape)
+            .insetSurface(
+                shape = shape,
+                fill = if (selected) BnbColors.OliveDeep else BnbColors.Cream,
+                borderWidth = if (selected) 2.dp else 1.5.dp,
+                depth = if (selected) 1.8f else 1f,
+            )
             .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -317,12 +321,18 @@ private fun VariantChip(option: VariantOption, selected: Boolean, onSelect: () -
 
 @Composable
 private fun QtyStepper(qty: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+    // Satu pil cekung: tombol kurang, angka, dan tombol tambah menyatu di dalam satu border.
+    Row(
+        modifier
+            .insetSurface(RoundedCornerShape(999.dp), BnbColors.Cream, borderWidth = 2.dp)
+            .padding(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         StepButton("−", "Kurangi jumlah", enabled = qty > 1) { onChange(qty - 1) }
         Text(
             qty.toString(),
             fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark,
-            textAlign = TextAlign.Center, modifier = Modifier.width(44.dp).semantics { contentDescription = "Jumlah $qty" },
+            textAlign = TextAlign.Center, modifier = Modifier.width(56.dp).semantics { contentDescription = "Jumlah $qty" },
         )
         StepButton("+", "Tambah jumlah", enabled = qty < StoreConfig.MAX_QTY) { onChange(qty + 1) }
     }
@@ -333,15 +343,13 @@ private fun StepButton(symbol: String, desc: String, enabled: Boolean, onClick: 
     Box(
         Modifier
             .size(46.dp)
-            .background(BnbColors.Cream, CircleShape)
-            .border(2.dp, if (enabled) BnbColors.OliveDeep else BnbColors.Line, CircleShape)
             .clip(CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = desc },
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            symbol, fontSize = 24.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold,
+            symbol, fontSize = 26.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold,
             color = if (enabled) BnbColors.OliveDeep else Color(0xFFCFC7B8),
         )
     }

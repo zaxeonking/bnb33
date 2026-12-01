@@ -13,6 +13,7 @@ import com.bnbcemilan.app.data.store.CartStore
 import com.bnbcemilan.app.data.store.NotifStore
 import com.bnbcemilan.app.data.store.OrderStore
 import com.bnbcemilan.app.data.store.PrefStore
+import com.bnbcemilan.app.data.store.ProfileStore
 import com.bnbcemilan.app.data.store.bnbDataStore
 import com.bnbcemilan.app.notify.SystemNotifier
 import com.bnbcemilan.app.ui.cart.CheckoutState
@@ -48,6 +49,7 @@ class AppContainer(context: Context) {
     val orderStore = OrderStore(dataStore, ApiJson.store)
     val notifStore = NotifStore(dataStore, ApiJson.store)
     val prefStore = PrefStore(dataStore)
+    val profileStore = ProfileStore(dataStore)
 
     val catalogRepo = CatalogRepo(api, cartStore)
 
@@ -62,7 +64,7 @@ class AppContainer(context: Context) {
     val notifPermissionRequests = Channel<Unit>(Channel.CONFLATED)
 
     /** State form checkout: di sini (bukan di komposisi) agar selamat dari pindah tab & rotasi layar. */
-    val checkout = CheckoutState(api, cartStore, orderStore, catalogRepo, appScope, appContext) { order ->
+    val checkout = CheckoutState(api, cartStore, orderStore, profileStore, catalogRepo, appScope, appContext) { order ->
         notifPermissionRequests.trySend(Unit)
         statusSync.onOrderPlaced(order)
     }
