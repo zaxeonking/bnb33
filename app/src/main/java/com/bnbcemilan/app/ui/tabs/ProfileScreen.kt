@@ -1,5 +1,6 @@
 package com.bnbcemilan.app.ui.tabs
 
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 
 import androidx.compose.ui.graphics.graphicsLayer

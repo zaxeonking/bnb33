@@ -2,7 +2,6 @@ package com.bnbcemilan.app.ui.cart
 
 import com.bnbcemilan.app.ui.components.pressScale
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.using
 
 import androidx.compose.material3.Icon
 import com.bnbcemilan.app.ui.icons.BnbIcons

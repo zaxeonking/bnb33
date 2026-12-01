@@ -152,6 +152,6 @@ Laporkan: apakah blur terlihat benar, apakah ada kedipan saat pertama kali tampi
 
 | 2026-12-01 | F8 (izin notif) | Menunggu CI | Permintaan: izin notifikasi (Android 13+) kini diminta saat app dibuka (`MainActivity`, tiap RESUMED, tapi `NotifPermission.shouldAsk` membatasi: hanya bila belum diizinkan dan belum pernah ditanya). Permintaan setelah pesanan pertama dipertahankan sebagai cadangan. Bila ditolak, tidak ditanya lagi (aturan Android: dua kali tolak = permanen). |
 
-## Notif berhasil dari atas + tombol ✓
+## Notif berhasil dari atas + tombol ✓ (+ perbaikan build: hapus import animation.using, tambah import layout.ime)
 - `ui/components/Toast.kt`: toast kapsul gelap di bawah diganti spanduk putih bergaya notifikasi Android, turun dari atas (di bawah status bar). Ikon centang olive (peringatan: tanda seru oranye), judul tebal + nama menu. Ketuk atau geser ke atas untuk menutup. Pesan "<menu> ditambahkan ✓" otomatis jadi judul "Berhasil ditambahkan" + nama menu.
 - `ui/menu/ProductCard.kt`: `AddedFlash` + `LocalAddedFlash`. Setelah berhasil menambah dari lembar detail, tombol + di kartu produk itu berubah jadi ✓ (olive) ±1,5 dtk lalu kembali ke + (oranye). Dipasang di `HomeScreen` dan `MenuScreen`.
