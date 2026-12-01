@@ -42,6 +42,7 @@ fun BnbButton(
 ) {
     Box(
         modifier = modifier
+            .pressScale(0.97f)
             .defaultMinSize(minHeight = 48.dp)
             .alpha(if (enabled) 1f else 0.5f)
             .background(color, RoundedCornerShape(14.dp))

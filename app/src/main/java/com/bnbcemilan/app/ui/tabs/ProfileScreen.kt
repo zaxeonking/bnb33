@@ -1,5 +1,6 @@
 package com.bnbcemilan.app.ui.tabs
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,13 +55,11 @@ import com.bnbcemilan.app.ui.components.BnbButton
 import com.bnbcemilan.app.ui.components.TitleBridge
 import com.bnbcemilan.app.ui.components.insetSurface
 import com.bnbcemilan.app.ui.components.wrapWidth
-import com.bnbcemilan.app.ui.home.ContactPanel
 import com.bnbcemilan.app.ui.home.HomePanel
-import com.bnbcemilan.app.ui.home.HowPanel
 import com.bnbcemilan.app.ui.home.InfoHubButtons
-import com.bnbcemilan.app.ui.home.PanelBackButton
-import com.bnbcemilan.app.ui.home.SocialPanel
 import com.bnbcemilan.app.ui.icons.BnbIcons
+import com.bnbcemilan.app.ui.components.popIn
+import com.bnbcemilan.app.ui.components.staggerIn
 import com.bnbcemilan.app.ui.orders.StageChip
 import com.bnbcemilan.app.ui.theme.BnbColors
 
@@ -80,6 +79,7 @@ fun ProfileScreen(
     onKeypadOpenChange: (Boolean) -> Unit,
     onSave: (name: String, kelas: String) -> Unit,
     onSeeAllOrders: () -> Unit,
+    onOpenInfo: (HomePanel) -> Unit,
     bottomSpace: Dp,
     modifier: Modifier = Modifier,
 ) {
@@ -95,21 +95,18 @@ fun ProfileScreen(
     val canSave = changed && kelasOk
 
     BackHandler(enabled = keypadOpen) { onKeypadOpenChange(false) }
-
-    // Panel info (Kontak Admin / Cara Pesan / Sosial Media) dipindah dari Beranda ke sini.
-    var panelName by rememberSaveable { mutableStateOf<String?>(null) }
-    val panel: HomePanel? = panelName?.let { n -> HomePanel.entries.firstOrNull { it.name == n } }
-    BackHandler(enabled = panel != null && !keypadOpen) { panelName = null }
+    val profileScroll = rememberScrollState()
+    com.bnbcemilan.app.ui.components.ResetOnTabLeave { profileScroll.scrollTo(0) }
 
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             // Pita olive berjudul, sama dengan Beranda/Menu/Keranjang/Pesanan.
-            TitleBridge("Profil")
+            TitleBridge("Profile", icon = BnbIcons.User)
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(profileScroll, flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling()),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (panel == null) {
+                run {
                     Column(
                         Modifier
                             .wrapWidth(520.dp)
@@ -117,9 +114,17 @@ fun ProfileScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
-                        ProfileAvatar(name = profile.name, kelas = profile.kelas)
+                        ProfileAvatar(
+                            name = profile.name,
+                            kelas = profile.kelas,
+                            // Paralaks: avatar naik lebih lambat dari isi dan memudar saat digulir.
+                            modifier = Modifier.graphicsLayer {
+                                translationY = profileScroll.value * 0.45f
+                                alpha = (1f - profileScroll.value / 520f).coerceIn(0f, 1f)
+                            },
+                        )
 
-                        ProfileCard {
+                        ProfileCard(1) {
                             Text("Data Diri", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark)
                             Spacer(Modifier.height(12.dp))
                             BnbTextField(
@@ -147,11 +152,6 @@ fun ProfileScreen(
                                 },
                             )
                             FieldError(kelasError)
-                            Spacer(Modifier.height(10.dp))
-                            Text(
-                                "Dipakai untuk mengisi nama dan kelas otomatis saat memesan. Di form pesanan tetap bisa kamu ganti.",
-                                fontSize = 12.5.sp, lineHeight = 18.sp, color = BnbColors.Muted,
-                            )
                             Spacer(Modifier.height(14.dp))
                             BnbButton(
                                 text = "Simpan",
@@ -171,19 +171,7 @@ fun ProfileScreen(
                         MiniHistory(orders = orders, onSeeAll = onSeeAllOrders)
 
                         // Tiga tombol info yang dulu ada di Beranda.
-                        InfoHubButtons(onOpen = { panelName = it.name })
-                    }
-                } else {
-                    Column(
-                        Modifier.fillMaxWidth().padding(bottom = bottomSpace + 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        PanelBackButton { panelName = null }
-                        when (panel) {
-                            HomePanel.KONTAK -> ContactPanel()
-                            HomePanel.CARA -> HowPanel()
-                            HomePanel.SOSIAL -> SocialPanel()
-                        }
+                        InfoHubButtons(onOpen = onOpenInfo)
                     }
                 }
             }
@@ -211,10 +199,11 @@ fun ProfileScreen(
 
 /** Bingkai profil: lingkaran cekung berisi inisial (atau ikon bila nama kosong). Hanya hiasan, tidak bisa diketuk. */
 @Composable
-private fun ProfileAvatar(name: String, kelas: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun ProfileAvatar(name: String, kelas: String, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(
             Modifier
+                .popIn()
                 .size(96.dp)
                 .insetSurface(CircleShape, BnbColors.Cream, borderWidth = 3.dp),
             contentAlignment = Alignment.Center,
@@ -240,7 +229,7 @@ private fun ProfileAvatar(name: String, kelas: String) {
 /** Riwayat singkat: nomor, waktu, total, dan status saja. Rincian lengkap ada di tab Pesanan. */
 @Composable
 private fun MiniHistory(orders: List<StoredOrder>, onSeeAll: () -> Unit) {
-    ProfileCard {
+    ProfileCard(2) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "Riwayat", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark,
@@ -286,10 +275,11 @@ private fun MiniHistory(orders: List<StoredOrder>, onSeeAll: () -> Unit) {
 }
 
 @Composable
-private fun ProfileCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+private fun ProfileCard(index: Int = 1, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     Column(
         Modifier
+            .staggerIn(index)
             .fillMaxWidth()
             .background(BnbColors.White, shape)
             .border(1.dp, BnbColors.Line.copy(alpha = 0.7f), shape)

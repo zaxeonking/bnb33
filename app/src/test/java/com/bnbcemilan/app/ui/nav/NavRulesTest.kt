@@ -17,6 +17,28 @@ class NavRulesTest {
         }
     }
 
+    @Test fun backKeTabTerakhirYangDibuka() {
+        var h = emptyList<AppTab>()
+        h = NavRules.pushed(h, AppTab.HOME, AppTab.MENU)
+        h = NavRules.pushed(h, AppTab.MENU, AppTab.ORDERS)
+        assertEquals(AppTab.MENU, NavRules.backTarget(AppTab.ORDERS, h))
+        h = NavRules.popped(h)
+        assertEquals(AppTab.HOME, NavRules.backTarget(AppTab.MENU, h))
+        h = NavRules.popped(h)
+        assertTrue(h.isEmpty())
+        assertEquals(AppTab.HOME, NavRules.backTarget(AppTab.MENU, h))
+        assertFalse(NavRules.interceptsBack(AppTab.HOME, h))
+    }
+
+    @Test fun riwayatTanpaDuplikatDanBisaDisimpan() {
+        var h = NavRules.pushed(emptyList(), AppTab.HOME, AppTab.MENU)
+        h = NavRules.pushed(h, AppTab.MENU, AppTab.HOME)
+        h = NavRules.pushed(h, AppTab.HOME, AppTab.MENU)
+        assertEquals(listOf(AppTab.HOME), h)
+        assertEquals(h, NavRules.decode(NavRules.encode(h)))
+        assertEquals(emptyList<AppTab>(), NavRules.decode(""))
+    }
+
     @Test fun urutanTabKeranjangDiTengah() {
         assertEquals(listOf("BERANDA", "MENU", "KERANJANG", "PESANAN", "PROFIL"), AppTab.entries.map { it.label })
         assertEquals(AppTab.entries.size / 2, AppTab.CART.ordinal)

@@ -513,10 +513,10 @@ private fun CenterTabItem(
                 // Cahaya oranye di belakang tombol saat aktif.
                 .drawBehind {
                     if (hl > 0.01f) {
-                        val r = size.minDimension * 0.95f
+                        val r = size.minDimension * 0.85f
                         drawCircle(
                             Brush.radialGradient(
-                                0.55f to BnbColors.Orange.copy(alpha = 0.34f * hl),
+                                0.55f to BnbColors.Orange.copy(alpha = 0.17f * hl),
                                 1f to Color.Transparent,
                                 center = center, radius = r,
                             ),

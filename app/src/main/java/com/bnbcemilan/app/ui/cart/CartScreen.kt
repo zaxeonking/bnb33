@@ -63,6 +63,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bnbcemilan.app.core.Money
+import androidx.compose.animation.togetherWith
+import com.bnbcemilan.app.ui.components.floating
+import com.bnbcemilan.app.ui.components.staggerIn
 import com.bnbcemilan.app.data.repo.CatalogState
 import com.bnbcemilan.app.data.repo.CatalogStatus
 import com.bnbcemilan.app.domain.CartRules
@@ -281,7 +284,11 @@ private fun TitleRow(
     bridge: Boolean = false,
 ) {
     if (bridge) {
-        TitleBridge(title, Modifier.padding(bottom = 8.dp)) {
+        TitleBridge(
+            title,
+            Modifier.padding(bottom = 8.dp),
+            icon = if (title == "Keranjang") BnbIcons.Cart else BnbIcons.Check,
+        ) {
             if (showClear) {
                 Box(
                     Modifier
@@ -367,8 +374,10 @@ private fun CartBody(
         return
     }
 
+    val cartScroll = rememberScrollState()
+    com.bnbcemilan.app.ui.components.ResetOnTabLeave { cartScroll.scrollTo(0) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        Modifier.fillMaxSize().verticalScroll(cartScroll, flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
@@ -378,7 +387,11 @@ private fun CartBody(
             if (lines.isEmpty()) {
                 EmptyCart(onGoMenu)
             } else {
-                lines.forEach { line -> CartLineCard(line, onInc, onDec, onRemove) }
+                lines.forEachIndexed { i, line ->
+                    androidx.compose.runtime.key(line.key) {
+                        Box(Modifier.staggerIn(i)) { CartLineCard(line, onInc, onDec, onRemove) }
+                    }
+                }
             }
         }
     }
@@ -398,7 +411,7 @@ private fun EmptyCart(onGoMenu: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Box(
-            Modifier.size(72.dp).background(Brush.linearGradient(listOf(Color(0xFFF6EAD2), Color(0xFFE7D3AE))), CircleShape),
+            Modifier.floating().size(72.dp).background(Brush.linearGradient(listOf(Color(0xFFF6EAD2), Color(0xFFE7D3AE))), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(BnbIcons.Cart, contentDescription = null, tint = BnbColors.Brown.copy(alpha = 0.6f), modifier = Modifier.size(34.dp))
@@ -481,7 +494,19 @@ private fun QtyStepper(line: CartLine, onInc: (String) -> Unit, onDec: (String) 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StepperButton(BnbIcons.Minus, "Kurangi") { onDec(line.key) }
-        Text(line.qty.toString(), fontWeight = FontWeight.Bold, fontSize = 17.sp, textAlign = TextAlign.Center, modifier = Modifier.width(30.dp))
+        // Angka naik bila bertambah, turun bila berkurang.
+        androidx.compose.animation.AnimatedContent(
+            targetState = line.qty,
+            modifier = Modifier.width(30.dp),
+            transitionSpec = {
+                val up = targetState > initialState
+                (androidx.compose.animation.slideInVertically { h -> if (up) h else -h } + androidx.compose.animation.fadeIn()) togetherWith
+                    (androidx.compose.animation.slideOutVertically { h -> if (up) -h else h } + androidx.compose.animation.fadeOut())
+            },
+            label = "qty",
+        ) { q ->
+            Text(q.toString(), fontWeight = FontWeight.Bold, fontSize = 17.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
         StepperButton(BnbIcons.Plus, "Tambah") { onInc(line.key) }
     }
 }

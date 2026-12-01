@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.bnbcemilan.app.ui.components.floating
+import com.bnbcemilan.app.ui.components.staggerIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -92,6 +95,7 @@ fun OrdersScreen(
     }
 
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    com.bnbcemilan.app.ui.components.ResetOnTabLeave { listState.scrollToItem(0) }
     val topScope = androidx.compose.runtime.rememberCoroutineScope()
     val showTop by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex >= 2 } }
     Box(modifier.fillMaxSize()) {
@@ -105,6 +109,7 @@ fun OrdersScreen(
     )
     LazyColumn(
         state = listState,
+        flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling(),
         modifier = Modifier.weight(1f).fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         contentPadding = PaddingValues(top = 16.dp, bottom = bottomSpace + 12.dp),
@@ -113,12 +118,12 @@ fun OrdersScreen(
         if (orders.isEmpty()) {
             item(key = "empty") { EmptyOrders(onGoMenu, Modifier.wrapWidth(520.dp)) }
         } else {
-            items(orders, key = { it.id }) { order ->
+            itemsIndexed(orders, key = { _, o -> o.id }) { i, order ->
                 OrderCard(
                     order = order,
                     reviewed = reviewCache[order.id]?.isNotEmpty() == true,
                     onReview = { reviewing = order },
-                    modifier = Modifier.wrapWidth(640.dp),
+                    modifier = Modifier.wrapWidth(640.dp).staggerIn(i),
                 )
             }
         }
@@ -149,7 +154,7 @@ fun OrdersScreen(
 @Composable
 private fun OrdersHeader(syncing: Boolean, showRefresh: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier) {
     // Pita olive berjudul, sama dengan Beranda/Menu/Keranjang.
-    TitleBridge("Pesanan Saya", modifier, maxWidth = 640.dp) {
+    TitleBridge("Pesanan Saya", modifier, maxWidth = 640.dp, icon = com.bnbcemilan.app.ui.icons.BnbIcons.Orders) {
         if (showRefresh) {
             Box(
                 Modifier
@@ -189,7 +194,7 @@ private fun EmptyOrders(onGoMenu: () -> Unit, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Box(
-            Modifier.size(72.dp).background(
+            Modifier.floating().size(72.dp).background(
                 androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFF6EAD2), Color(0xFFE7D3AE))),
                 CircleShape,
             ),

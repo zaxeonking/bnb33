@@ -36,7 +36,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bnbcemilan.app.R
+import androidx.compose.ui.graphics.graphicsLayer
 import com.bnbcemilan.app.ui.components.CountBadge
+import com.bnbcemilan.app.ui.components.pressScale
 import com.bnbcemilan.app.ui.components.wrapWidth
 import com.bnbcemilan.app.ui.icons.BnbIcons
 import com.bnbcemilan.app.ui.theme.BnbColors
@@ -127,8 +129,23 @@ private val HeaderGold = Color(0xFFFFD08A)
 private fun BellButton(unread: Int, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val description = if (unread > 0) "Notifikasi, $unread belum dibaca" else "Notifikasi"
+    // Lonceng bergoyang tiap beberapa detik selama ada notifikasi belum dibaca.
+    val reduced = com.bnbcemilan.app.ui.components.rememberReducedMotion()
+    val swing = remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(unread, reduced) {
+        if (unread > 0 && !reduced) {
+            kotlinx.coroutines.delay(600)
+            while (true) {
+                for (a in listOf(16f, -14f, 10f, -6f, 0f)) swing.animateTo(a, androidx.compose.animation.core.tween(80))
+                kotlinx.coroutines.delay(3800)
+            }
+        } else {
+            swing.snapTo(0f)
+        }
+    }
     Box(
         modifier = Modifier
+            .pressScale(0.9f)
             .size(46.dp)
             .background(Color.White.copy(alpha = 0.12f), CircleShape)
             .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
@@ -139,7 +156,9 @@ private fun BellButton(unread: Int, onClick: () -> Unit) {
             imageVector = BnbIcons.Bell,
             contentDescription = description,
             tint = Color.White,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier
+                .size(22.dp)
+                .graphicsLayer { rotationZ = swing.value },
         )
         CountBadge(count = unread, modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp))
     }

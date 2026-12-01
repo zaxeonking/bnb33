@@ -301,7 +301,7 @@ private fun VariantChip(option: VariantOption, selected: Boolean, onSelect: () -
                 shape = shape,
                 fill = if (selected) BnbColors.OliveDeep else BnbColors.Cream,
                 borderWidth = if (selected) 2.dp else 1.5.dp,
-                depth = if (selected) 1.8f else 1f,
+                depth = if (selected) 1.4f else 1f,
             )
             .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -324,15 +324,15 @@ private fun QtyStepper(qty: Int, onChange: (Int) -> Unit, modifier: Modifier = M
     // Satu pil cekung: tombol kurang, angka, dan tombol tambah menyatu di dalam satu border.
     Row(
         modifier
-            .insetSurface(RoundedCornerShape(999.dp), BnbColors.Cream, borderWidth = 2.dp)
-            .padding(4.dp),
+            .insetSurface(RoundedCornerShape(999.dp), BnbColors.Cream, borderWidth = 1.5.dp)
+            .padding(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StepButton("−", "Kurangi jumlah", enabled = qty > 1) { onChange(qty - 1) }
         Text(
             qty.toString(),
             fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark,
-            textAlign = TextAlign.Center, modifier = Modifier.width(56.dp).semantics { contentDescription = "Jumlah $qty" },
+            textAlign = TextAlign.Center, modifier = Modifier.width(52.dp).semantics { contentDescription = "Jumlah $qty" },
         )
         StepButton("+", "Tambah jumlah", enabled = qty < StoreConfig.MAX_QTY) { onChange(qty + 1) }
     }
@@ -342,7 +342,10 @@ private fun QtyStepper(qty: Int, onChange: (Int) -> Unit, modifier: Modifier = M
 private fun StepButton(symbol: String, desc: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(46.dp)
+            .size(44.dp)
+            // Border sendiri per tombol, di dalam border pil.
+            .background(BnbColors.White, CircleShape)
+            .border(1.5.dp, if (enabled) BnbColors.OliveDeep else BnbColors.Line, CircleShape)
             .clip(CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = desc },

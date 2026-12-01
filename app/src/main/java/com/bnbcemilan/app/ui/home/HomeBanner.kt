@@ -25,6 +25,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -82,7 +85,7 @@ private const val LOOP_PAGES = 10_000
 
 /** Banner geser (3 slide) dengan titik penanda; tombol "Pesan Sekarang" membuka tab Menu. */
 @Composable
-fun HomeBanner(onOrder: () -> Unit, modifier: Modifier = Modifier) {
+fun HomeBanner(onOrder: () -> Unit, modifier: Modifier = Modifier, scrollY: () -> Float = { 0f }) {
     val startPage = LOOP_PAGES / 2 - (LOOP_PAGES / 2) % Slides.size
     val pager = rememberPagerState(initialPage = startPage, pageCount = { LOOP_PAGES })
     val reduced = rememberReducedMotion()
@@ -97,7 +100,9 @@ fun HomeBanner(onOrder: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(24.dp)
     Box(modifier.fillMaxWidth().height(208.dp).clip(shape)) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
-            BannerPage(Slides[page % Slides.size], onOrder)
+            // Selisih posisi halaman terhadap tengah (-1..1): dipakai untuk paralaks antar-lapisan saat digeser.
+            val offset = (pager.currentPage - page) + pager.currentPageOffsetFraction
+            BannerPage(Slides[page % Slides.size], onOrder, offset, scrollY, reduced)
         }
         Row(
             Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 14.dp),
@@ -117,11 +122,30 @@ fun HomeBanner(onOrder: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun BannerPage(slide: BannerSlide, onOrder: () -> Unit) {
+private fun BannerPage(
+    slide: BannerSlide,
+    onOrder: () -> Unit,
+    pageOffset: Float,
+    scrollY: () -> Float,
+    reduced: Boolean,
+) {
+    // Tiga lapisan bergerak dengan kecepatan berbeda: lingkaran latar paling lambat, gambar sedang, teks paling cepat.
+    val k = if (reduced) 0f else 1f
+    Box(Modifier.fillMaxSize().background(slide.background)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .drawBehind {
+                val shift = pageOffset * size.width * 0.6f * k
+                val lift = (scrollY() * 0.10f).coerceIn(0f, 40.dp.toPx()) * k
+                drawCircle(Color.White.copy(alpha = 0.09f), 72.dp.toPx(), Offset(size.width * 0.78f + shift, size.height * 0.18f + lift))
+                drawCircle(Color.White.copy(alpha = 0.07f), 46.dp.toPx(), Offset(size.width * 0.52f + shift * 1.2f, size.height * 0.98f + lift * 1.5f))
+            },
+    )
     Row(
         Modifier
             .fillMaxSize()
-            .background(slide.background)
+            .graphicsLayer { translationX = pageOffset * size.width * 0.10f * k }
             .padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -167,6 +191,10 @@ private fun BannerPage(slide: BannerSlide, onOrder: () -> Unit) {
         }
         Box(
             Modifier
+                .graphicsLayer {
+                    translationX = pageOffset * size.width * 0.9f * k
+                    translationY = (scrollY() * 0.18f).coerceIn(0f, 28.dp.toPx()) * k
+                }
                 .widthIn(max = 110.dp)
                 .background(BnbColors.Cream, RoundedCornerShape(20.dp))
                 .padding(8.dp),
@@ -178,5 +206,6 @@ private fun BannerPage(slide: BannerSlide, onOrder: () -> Unit) {
                 modifier = Modifier.height(88.dp).aspectRatio(492f / 512f),
             )
         }
+    }
     }
 }

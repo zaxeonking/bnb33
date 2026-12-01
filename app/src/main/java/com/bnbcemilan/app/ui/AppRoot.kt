@@ -48,7 +48,9 @@ import com.bnbcemilan.app.core.Greeting
 import com.bnbcemilan.app.core.NightLock
 import com.bnbcemilan.app.domain.CartRules
 import com.bnbcemilan.app.ui.components.wrapWidth
+import com.bnbcemilan.app.ui.home.HomePanel
 import com.bnbcemilan.app.ui.home.HomeScreen
+import com.bnbcemilan.app.ui.home.InfoPageScreen
 import com.bnbcemilan.app.ui.nav.AppTab
 import com.bnbcemilan.app.ui.nav.BnbTabBar
 import com.bnbcemilan.app.ui.tabs.ProfileScreen
@@ -99,6 +101,11 @@ fun AppRoot(container: AppContainer) {
         restore = { AppTab.fromName(it) },
     )) { mutableStateOf(AppTab.HOME) }
     var showNotif by rememberSaveable { mutableStateOf(false) }
+    // Halaman info (Kontak Admin / Cara Pesan / Sosial Media): layar penuh seperti checkout.
+    var infoPanelName by rememberSaveable { mutableStateOf<String?>(null) }
+    val infoPanel: HomePanel? = infoPanelName?.let { n -> HomePanel.entries.firstOrNull { it.name == n } }
+    // Pindah tab (mis. lewat notifikasi sistem) menutup halaman info, jadi tidak tersisa saat balik ke Profile.
+    LaunchedEffect(tab) { if (tab != AppTab.PROFILE) infoPanelName = null }
     val stateHolder = rememberSaveableStateHolder()
     val reducedMotion = rememberReducedMotion()
     // Latar untuk tab bar kaca: isi halaman direkam di sini, tab bar memburamkan bagian di belakangnya.
@@ -112,6 +119,21 @@ fun AppRoot(container: AppContainer) {
             showNotif = false
             container.navRequests.value = null
         }
+    }
+    // Meninggalkan tab = posisi gulir tab itu kembali ke awal (naikkan penanda milik tab yang ditinggalkan).
+    val resetTokens = remember { androidx.compose.runtime.mutableStateMapOf<AppTab, Int>() }
+    var prevTab by remember { mutableStateOf(tab) }
+    // Riwayat tab untuk tombol Kembali (terbaru di belakang); disimpan sebagai teks supaya selamat dari rotasi.
+    var historyText by rememberSaveable { mutableStateOf("") }
+    var backNavigating by remember { mutableStateOf(false) }
+    LaunchedEffect(tab) {
+        if (prevTab != tab) {
+            resetTokens[prevTab] = (resetTokens[prevTab] ?: 0) + 1
+            // Pindah karena Kembali tidak dicatat lagi (riwayatnya sudah dikurangi).
+            if (!backNavigating) historyText = NavRules.encode(NavRules.pushed(NavRules.decode(historyText), prevTab, tab))
+        }
+        backNavigating = false
+        prevTab = tab
     }
     // Keypad kelas di Profil menutup bila pindah tab.
     LaunchedEffect(tab) { if (tab != AppTab.PROFILE) profileKeypadOpen = false }
@@ -164,7 +186,15 @@ fun AppRoot(container: AppContainer) {
     val greeting = remember { Greeting.text(LocalTime.now().hour) }
 
     // Predictive back: dari Menu/Keranjang/Pesanan kembali ke Beranda dulu, baru keluar.
-    BackHandler(enabled = NavRules.interceptsBack(tab)) { tab = NavRules.backTarget(tab) }
+    val tabHistory = NavRules.decode(historyText)
+    BackHandler(enabled = NavRules.interceptsBack(tab, tabHistory)) {
+        val target = NavRules.backTarget(tab, tabHistory)
+        historyText = NavRules.encode(NavRules.popped(tabHistory))
+        backNavigating = true
+        tab = target
+    }
+    // Dideklarasikan sesudahnya supaya diprioritaskan: Kembali menutup halaman info dulu.
+    BackHandler(enabled = infoPanel != null) { infoPanelName = null }
 
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -172,7 +202,8 @@ fun AppRoot(container: AppContainer) {
 
     // Header olive -> ikon status bar putih; saat header disembunyikan (checkout) kembali gelap.
     val hdrView = androidx.compose.ui.platform.LocalView.current
-    val hdrHidden = tab == AppTab.CART && (checkout.step == CartStep.CHECKOUT || checkout.step == CartStep.SKELETON)
+    val hdrHidden = infoPanel != null ||
+        (tab == AppTab.CART && (checkout.step == CartStep.CHECKOUT || checkout.step == CartStep.SKELETON))
     androidx.compose.runtime.SideEffect {
         (hdrView.context as? android.app.Activity)?.window?.let {
             androidx.core.view.WindowCompat.getInsetsController(it, hdrView).isAppearanceLightStatusBars = hdrHidden
@@ -187,8 +218,7 @@ fun AppRoot(container: AppContainer) {
     ) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             // Saat checkout, sapaan di atas disembunyikan; judul "Checkout" milik CartScreen jadi header.
-            val hideHeader = tab == AppTab.CART &&
-                (checkout.step == CartStep.CHECKOUT || checkout.step == CartStep.SKELETON)
+            val hideHeader = hdrHidden
             if (!hideHeader) {
                 AppHeader(
                     greeting = greeting,
@@ -225,6 +255,9 @@ fun AppRoot(container: AppContainer) {
                   // Latar Cream tak tembus: halaman baru menutup halaman lama selagi memudar masuk.
                   Box(Modifier.fillMaxSize().background(BnbColors.Cream)) {
                   stateHolder.SaveableStateProvider(current.name) {
+                  androidx.compose.runtime.CompositionLocalProvider(
+                    com.bnbcemilan.app.ui.components.LocalTabReset provides (resetTokens[current] ?: 0),
+                  ) {
                     when (current) {
                         AppTab.HOME -> HomeScreen(
                             state = catalog,
@@ -296,11 +329,28 @@ fun AppRoot(container: AppContainer) {
                                 }
                             },
                             onSeeAllOrders = { tab = AppTab.ORDERS },
+                            onOpenInfo = { infoPanelName = it.name },
                             bottomSpace = bottomSpace,
                         )
                     }
                   }
                   }
+                  }
+                }
+                // Halaman info menutup seluruh area isi (header & tab bar disembunyikan).
+                // Masuk geser dari kanan sambil memudar; keluar sebaliknya. Panel terakhir dipertahankan selama animasi keluar.
+                var lastInfo by remember { mutableStateOf<HomePanel?>(null) }
+                LaunchedEffect(infoPanel) { if (infoPanel != null) lastInfo = infoPanel }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = infoPanel != null,
+                    enter = if (reducedMotion) EnterTransition.None else
+                        androidx.compose.animation.slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { it / 4 } +
+                            fadeIn(tween(260)),
+                    exit = if (reducedMotion) ExitTransition.None else
+                        androidx.compose.animation.slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 4 } +
+                            fadeOut(tween(200)),
+                ) {
+                    (infoPanel ?: lastInfo)?.let { InfoPageScreen(panel = it, onBack = { infoPanelName = null }) }
                 }
             }
         }

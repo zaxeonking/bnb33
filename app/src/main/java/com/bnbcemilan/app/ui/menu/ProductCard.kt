@@ -1,5 +1,6 @@
 package com.bnbcemilan.app.ui.menu
 
+import com.bnbcemilan.app.ui.components.pressScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,6 +72,7 @@ fun ProductCard(
     val dim = if (sold) 0.38f else 1f
     Box(
         modifier
+            .pressScale(0.97f)
             .then(if (compact) Modifier.bottomSoftShadow(CardShape) else Modifier.shadow(2.dp, CardShape, clip = false))
             .background(BnbColors.White, CardShape)
             .border(1.dp, BnbColors.Line.copy(alpha = 0.6f), CardShape)

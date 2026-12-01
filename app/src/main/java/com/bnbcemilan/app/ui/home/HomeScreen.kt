@@ -88,6 +88,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.bnbcemilan.app.ui.components.staggerIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -152,10 +154,11 @@ fun HomeScreen(
     }
 
     val homeScroll = rememberScrollState()
+    com.bnbcemilan.app.ui.components.ResetOnTabLeave { homeScroll.scrollTo(0) }
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(homeScroll),
+            .verticalScroll(homeScroll, flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         HomeMenu(
@@ -245,6 +248,7 @@ private fun HomeMenu(
         HomeBanner(
             onOrder = onOpenMenu,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            scrollY = { scroll.value.toFloat() },
         )
         when {
             state.products.isEmpty() && state.status == CatalogStatus.ERROR -> ErrorState(
@@ -369,6 +373,8 @@ private fun HomeChip(
     }
 }
 
+private const val ROW_IDLE_RESET_MS = 5_000L
+
 /** Satu kategori: judul + baris geser (maks. 4 menu) + tombol bulat ">" di ujung kanan. */
 @Composable
 private fun HomeSection(
@@ -392,16 +398,28 @@ private fun HomeSection(
             )
             Text(section.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = BnbColors.Dark)
         }
+        // Baris menu yang digeser kembali ke awal bila 5 detik tak disentuh; ganti tab = langsung ke awal.
+        val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
+        val away = rowState.firstVisibleItemIndex > 0 || rowState.firstVisibleItemScrollOffset > 0
+        LaunchedEffect(away, rowState.isScrollInProgress) {
+            if (away && !rowState.isScrollInProgress) {
+                kotlinx.coroutines.delay(ROW_IDLE_RESET_MS)
+                rowState.animateScrollToItem(0)
+            }
+        }
+        com.bnbcemilan.app.ui.components.ResetOnTabLeave { rowState.scrollToItem(0) }
         LazyRow(
+            state = rowState,
+            flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling(),
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(section.products.take(maxItems), key = { it.id }) { p ->
+            itemsIndexed(section.products.take(maxItems), key = { _, p -> p.id }) { i, p ->
                 ProductCard(
                     product = p,
                     onOpen = { onOpenProduct(p.id) },
                     onAdd = { onAdd(p.id) },
-                    modifier = Modifier.width(HomeCardWidth).height(HomeCardHeight),
+                    modifier = Modifier.width(HomeCardWidth).height(HomeCardHeight).staggerIn(i),
                     compact = true,
                 )
             }

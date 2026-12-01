@@ -1,5 +1,6 @@
 package com.bnbcemilan.app.ui.menu
 
+import com.bnbcemilan.app.ui.components.staggerIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -158,6 +159,7 @@ fun MenuScreen(
 
     val listState = rememberLazyListState()
     val chipState = rememberLazyListState()
+    com.bnbcemilan.app.ui.components.ResetOnTabLeave { listState.scrollToItem(0) }
     // Ganti kategori/pencarian → kembali ke awal daftar (keepMenuInView). Tidak dijalankan saat tab dibuka ulang.
     val filterKey = "$safeCategory|$debounced"
     var lastFilter by rememberSaveable { mutableStateOf("") }
@@ -240,6 +242,7 @@ fun MenuScreen(
                     }
                 else -> LazyColumn(
                     state = listState,
+                    flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling(),
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     contentPadding = PaddingValues(top = 0.dp, bottom = bottomSpace + 16.dp),
@@ -326,7 +329,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sectionItems(
         val rows = section.products.chunked(columns)
         rows.forEachIndexed { ri, row ->
             item(key = "r:${section.id}:$ri:${row.joinToString(",") { it.id }}") {
-                ProductRow(row, columns, onOpen, onAdd, wrap.padding(bottom = 12.dp))
+                ProductRow(row, columns, onOpen, onAdd, wrap.padding(bottom = 12.dp).staggerIn(ri))
             }
         }
     }

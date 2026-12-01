@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -74,6 +75,8 @@ import androidx.compose.ui.unit.sp
 import com.bnbcemilan.app.R
 import com.bnbcemilan.app.core.StoreConfig
 import com.bnbcemilan.app.ui.components.Links
+import com.bnbcemilan.app.ui.components.pressScale
+import com.bnbcemilan.app.ui.components.staggerIn
 import com.bnbcemilan.app.ui.components.rememberReducedMotion
 import com.bnbcemilan.app.ui.components.wrapWidth
 import com.bnbcemilan.app.ui.icons.BnbIcons
@@ -138,7 +141,9 @@ private val HubItems = listOf(
 @Composable
 fun InfoHubButtons(onOpen: (HomePanel) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        HubItems.forEach { HubButton(it, { onOpen(it.panel) }, Modifier.fillMaxWidth()) }
+        HubItems.forEachIndexed { i, item ->
+            HubButton(item, { onOpen(item.panel) }, Modifier.fillMaxWidth().staggerIn(i + 3))
+        }
     }
 }
 
@@ -147,6 +152,7 @@ private fun HubButton(item: HubItem, onClick: () -> Unit, modifier: Modifier = M
     val shape = RoundedCornerShape(20.dp)
     Row(
         modifier = modifier
+            .pressScale(0.97f)
             .shadow(3.dp, shape, ambientColor = Color(0x1A2D2D2D), spotColor = Color(0x1A2D2D2D))
             .clip(shape)
             .background(BnbColors.White)
@@ -211,11 +217,11 @@ private fun SectionTitle(title: String, subtitle: String? = null) {
 @Composable
 fun HowPanel() {
     Column(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.wrapWidth()) {
-            Column {
-                SectionTitle("Cara Pesan", "Pesan lewat aplikasi dalam 4 langkah mudah.")
-            }
-        }
+        Text(
+            "Pesan lewat aplikasi dalam 4 langkah mudah.",
+            fontSize = 14.sp, color = BnbColors.Muted, textAlign = TextAlign.Center,
+            modifier = Modifier.wrapWidth().fillMaxWidth(),
+        )
         Spacer(Modifier.height(18.dp))
         HowToCarousel()
     }
@@ -276,8 +282,6 @@ fun ContactPanel() {
     val context = LocalContext.current
     fun failed() = Toast.makeText(context, "Tidak ada aplikasi yang bisa membuka tautan ini.", Toast.LENGTH_SHORT).show()
     Column(Modifier.wrapWidth(520.dp).padding(top = 14.dp)) {
-        SectionTitle("Kontak Admin")
-        Spacer(Modifier.height(16.dp))
         CardColumn {
             ContactLink(
                 title = "WhatsApp Admin",
@@ -312,8 +316,6 @@ fun SocialPanel() {
     val context = LocalContext.current
     fun failed() = Toast.makeText(context, "Tidak ada aplikasi yang bisa membuka tautan ini.", Toast.LENGTH_SHORT).show()
     Column(Modifier.wrapWidth(520.dp).padding(top = 14.dp)) {
-        SectionTitle("Sosial Media")
-        Spacer(Modifier.height(16.dp))
         CardColumn {
             ContactLink(
                 title = "Instagram",
@@ -331,3 +333,55 @@ fun SocialPanel() {
     }
 }
 
+
+
+/** Judul halaman penuh untuk tiap panel info. */
+fun HomePanel.pageTitle(): String = when (this) {
+    HomePanel.KONTAK -> "Kontak Admin"
+    HomePanel.CARA -> "Cara Pesan"
+    HomePanel.SOSIAL -> "Sosial Media"
+}
+
+/**
+ * Halaman penuh untuk panel info (seperti Checkout): tanpa header sapaan & tab bar,
+ * judul di tengah, tombol kembali di kiri. Dipanggil dari AppRoot.
+ */
+@Composable
+fun InfoPageScreen(panel: HomePanel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxSize().background(BnbColors.Cream), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.wrapWidth(520.dp).height(56.dp)) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .size(44.dp)
+                        .clickable(role = Role.Button, onClick = onBack)
+                        .semantics { contentDescription = "Kembali" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(BnbIcons.Back, contentDescription = null, tint = BnbColors.OliveDeep, modifier = Modifier.size(24.dp))
+                }
+                Text(
+                    panel.pageTitle(),
+                    fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = BnbColors.OliveDeep,
+                    modifier = Modifier.align(Alignment.Center).semantics { heading() },
+                )
+            }
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState(), flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling())
+                .navigationBarsPadding()
+                .padding(bottom = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            when (panel) {
+                HomePanel.KONTAK -> ContactPanel()
+                HomePanel.CARA -> HowPanel()
+                HomePanel.SOSIAL -> SocialPanel()
+            }
+        }
+    }
+}

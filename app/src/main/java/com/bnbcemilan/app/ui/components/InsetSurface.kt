@@ -30,11 +30,11 @@ fun Modifier.insetSurface(
     .clip(shape)
     .background(fill)
     .drawBehind {
-        val top = 10.dp.toPx()
-        val bottom = 6.dp.toPx()
+        val top = 6.dp.toPx()
+        val bottom = 4.dp.toPx()
         drawRect(
             Brush.verticalGradient(
-                0f to shadowColor.copy(alpha = (0.22f * depth).coerceAtMost(0.6f)),
+                0f to shadowColor.copy(alpha = (0.09f * depth).coerceAtMost(0.3f)),
                 1f to Color.Transparent,
                 startY = 0f, endY = top,
             ),
@@ -43,7 +43,7 @@ fun Modifier.insetSurface(
         drawRect(
             Brush.verticalGradient(
                 0f to Color.Transparent,
-                1f to rimLight.copy(alpha = 0.5f),
+                1f to rimLight.copy(alpha = 0.35f),
                 startY = size.height - bottom, endY = size.height,
             ),
             topLeft = Offset(0f, size.height - bottom),
@@ -53,7 +53,7 @@ fun Modifier.insetSurface(
     .border(
         borderWidth,
         Brush.verticalGradient(
-            listOf(shadowColor.copy(alpha = (0.45f * depth).coerceAtMost(0.8f)), rimLight.copy(alpha = 0.7f)),
+            listOf(shadowColor.copy(alpha = (0.30f * depth).coerceAtMost(0.6f)), rimLight.copy(alpha = 0.6f)),
         ),
         shape,
     )
