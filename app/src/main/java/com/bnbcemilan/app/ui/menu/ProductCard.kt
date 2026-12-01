@@ -245,10 +245,12 @@ private fun MetaRow(p: Product, onOpen: () -> Unit, compact: Boolean) {
             append("No Rating")
         }
         p.sold?.let {
-            withStyle(SpanStyle(color = BnbColors.Line)) { append("  |  ") }
+            withStyle(SpanStyle(color = BnbColors.Line)) { append(" | ") }
             append(Money.soldText(it))
         }
     }
+    val baseSize = if (compact) 13.sp else 13.5.sp
+    var fontSize by remember(text, baseSize) { mutableStateOf(baseSize) }
     Text(
         text,
         inlineContent = mapOf(
@@ -256,7 +258,15 @@ private fun MetaRow(p: Product, onOpen: () -> Unit, compact: Boolean) {
                 Icon(BnbIcons.StarFilled, contentDescription = null, tint = BnbColors.Orange, modifier = Modifier.fillMaxSize())
             },
         ),
-        fontSize = if (compact) 13.sp else 13.5.sp, lineHeight = 18.sp, color = BnbColors.Muted,
+        fontSize = fontSize, lineHeight = 18.sp, color = BnbColors.Muted,
+        // Selalu satu baris: bila tak muat (kartu sempit / font HP besar), huruf dikecilkan bertahap
+        // sampai muat; batas bawah 9 sp, lewat dari itu dipotong dengan "...".
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { layout ->
+            if (layout.hasVisualOverflow && fontSize.value > 9f) fontSize = (fontSize.value * 0.92f).coerceAtLeast(9f).sp
+        },
         modifier = Modifier
             .padding(top = if (compact) 2.dp else 6.dp)
             .clickable(onClick = onOpen)
