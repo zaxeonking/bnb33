@@ -216,6 +216,7 @@ fun CartScreen(
                                 checkout.showCart()
                                 onGoMenu()
                             },
+                            bottomSpace = bottomSpace,
                         )
                     }
                 }

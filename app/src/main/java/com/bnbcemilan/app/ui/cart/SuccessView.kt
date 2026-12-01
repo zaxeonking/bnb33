@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bnbcemilan.app.core.Money
@@ -39,6 +40,7 @@ internal fun SuccessView(
     onOpenWhatsApp: () -> Unit,
     onCopyReceipt: () -> Unit,
     onGoMenu: () -> Unit,
+    bottomSpace: Dp,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -70,6 +72,8 @@ internal fun SuccessView(
                 GhostButton("Kembali ke Menu", onGoMenu, Modifier.fillMaxWidth())
             }
         }
+        // Ruang untuk tab bar melayang, supaya tombol terbawah bisa di-scroll sampai terlihat penuh.
+        Spacer(Modifier.height(bottomSpace + 16.dp))
     }
 }
 

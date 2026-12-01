@@ -3,6 +3,9 @@ package com.bnbcemilan.app.ui.cart
 import com.bnbcemilan.app.ui.icons.BnbIcons
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import com.bnbcemilan.app.ui.components.ScrollToTopButton
 import androidx.compose.foundation.layout.Column
@@ -152,20 +155,20 @@ internal fun CheckoutForm(
             // Pengambilan
             Column {
                 SectionTitle("Pengambilan")
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SegOption(
                         label = PickupMethod.SELF.label,
                         icon = BnbIcons.Bag,
                         selected = checkout.pickup == PickupMethod.SELF,
                         onClick = { checkout.pickup = PickupMethod.SELF; checkout.closeKeypad() },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                     SegOption(
                         label = PickupMethod.DELIVERY.label,
                         icon = BnbIcons.Scooter,
                         selected = checkout.pickup == PickupMethod.DELIVERY,
                         onClick = { checkout.pickup = PickupMethod.DELIVERY; checkout.closeKeypad() },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                 }
             }
@@ -189,20 +192,20 @@ internal fun CheckoutForm(
             // Metode pembayaran
             Column(Modifier.bringIntoViewRequester(paymentRequester)) {
                 SectionTitle("Metode Pembayaran")
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SegOption(
                         label = "QRIS",
                         icon = BnbIcons.Qr,
                         selected = checkout.payMethod == PayMethod.QRIS,
                         onClick = { checkout.selectMethod(PayMethod.QRIS); checkout.closeKeypad() },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                     SegOption(
                         label = "Cash",
                         icon = BnbIcons.Cash,
                         selected = checkout.payMethod == PayMethod.CASH,
                         onClick = { checkout.selectMethod(PayMethod.CASH); checkout.closeKeypad() },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                 }
                 FieldError(if (checkout.methodError) Checkout.ERR_METHOD else null)

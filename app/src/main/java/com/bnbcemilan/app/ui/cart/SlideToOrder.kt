@@ -144,10 +144,14 @@ internal fun SlideToOrder(
                     .background(Brush.verticalGradient(listOf(BnbColors.Olive, BnbColors.OliveDeep))),
             ) {
                 // Isian terang mengikuti bulatan.
+                // Hanya tampak saat bulatan sudah bergeser; ujung kanannya bulat mengikuti bulatan
+                // (tanpa ini, di posisi awal tampak kotak terang bertepi lurus di belakang bulatan).
                 Box(
                     Modifier
                         .fillMaxHeight()
                         .width(with(density) { offset.value.toDp() } + KnobPad * 2 + KnobSize)
+                        .graphicsLayer { alpha = (progress * 6f).coerceIn(0f, 1f) }
+                        .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.14f)),
                 )
                 Text(
@@ -201,17 +205,18 @@ internal fun SlideToOrder(
                     .fillMaxSize()
                     .graphicsLayer { alpha = morph },
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
+                // Dua pil sama lebar (weight 1) mengapit centang: centang tepat di tengah jalur.
                 ActionPill(
                     label = "Kembali",
                     icon = BnbIcons.Back,
                     enabled = !submitting,
-                    modifier = Modifier.graphicsLayer { translationX = (1f - morph) * 40.dp.toPx() },
+                    modifier = Modifier.weight(1f).graphicsLayer { translationX = (1f - morph) * 40.dp.toPx() },
                 ) {
                     armed = false
                     backToStart()
                 }
+                Spacer(Modifier.width(12.dp))
                 Box(
                     Modifier
                         .size(TrackHeight)
@@ -233,11 +238,12 @@ internal fun SlideToOrder(
                         Icon(BnbIcons.Check, contentDescription = null, tint = BnbColors.Dark, modifier = Modifier.size(30.dp))
                     }
                 }
+                Spacer(Modifier.width(12.dp))
                 ActionPill(
                     label = "Batal",
                     icon = BnbIcons.Close,
                     enabled = !submitting,
-                    modifier = Modifier.graphicsLayer { translationX = -(1f - morph) * 40.dp.toPx() },
+                    modifier = Modifier.weight(1f).graphicsLayer { translationX = -(1f - morph) * 40.dp.toPx() },
                     onClick = onCancel,
                 )
             }
@@ -260,11 +266,12 @@ private fun ActionPill(
             .clip(CircleShape)
             .background(BnbColors.OliveDeep, CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
         Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
-        Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }

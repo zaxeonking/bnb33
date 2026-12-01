@@ -101,13 +101,17 @@ import com.bnbcemilan.app.ui.theme.BnbColors
 private val DockHeight = 64.dp
 
 /** Bagian tombol tengah yang menonjol di atas bar. */
-private val Protrude = 28.dp
+private val Protrude = 18.dp
 private val CenterDia = 58.dp
 private val CenterRing = 5.dp
 private val HeaderGold = Color(0xFFFFD08A)
 
-/** Tinggi bar + jarak bawah, dipakai layar untuk memberi ruang agar isi tidak tertutup. */
-val TabBarSpace: Dp = DockHeight + 24.dp
+/**
+ * Ruang dari tepi bawah (di atas bilah navigasi sistem) sampai puncak tombol tengah yang menonjol:
+ * tinggi bar + bagian menonjol + jarak bawah bar di AppRoot (12 dp) + celah 8 dp. Dipakai layar
+ * (isi scroll dan footer) supaya tidak tertutup bar maupun tombol Keranjang yang menonjol.
+ */
+val TabBarSpace: Dp = DockHeight + Protrude + 12.dp + 8.dp
 
 private fun AppTab.icon(): ImageVector = when (this) {
     AppTab.HOME -> BnbIcons.Home
@@ -308,10 +312,16 @@ fun BnbTabBar(
                                 scaleY = (1f - 0.06f * lift) * (1f - 0.35f * centerNear)
                                 alpha = 1f - centerNear
                             }
-                            .shadow(6.dp, RoundedCornerShape(18.dp), clip = false, ambientColor = BnbColors.Olive, spotColor = BnbColors.Olive)
+                            .shadow(4.dp, RoundedCornerShape(18.dp), clip = false, ambientColor = Color(0x2A5A6B3A), spotColor = Color(0x2A5A6B3A))
                             .clip(RoundedCornerShape(18.dp))
-                            .background(Brush.verticalGradient(listOf(BnbColors.Olive, BnbColors.OliveDeep)))
-                            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(18.dp))
+                            // Kaca bening: dasar hijau tipis + sorot putih dari atas, sehingga isi di belakang bar tetap tampak.
+                            .background(BnbColors.Olive.copy(alpha = 0.16f))
+                            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.10f))))
+                            .border(
+                                1.2.dp,
+                                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.9f), BnbColors.Olive.copy(alpha = 0.45f))),
+                                RoundedCornerShape(18.dp),
+                            )
                     )
 
                     Row(Modifier.fillMaxSize()) {
@@ -391,8 +401,8 @@ private fun TabItem(
     // Terangkat karena digeser (lift x proximity) atau karena ditekan/ditahan (pressAmt).
     val raise = maxOf(lift * proximity, pressAmt)
     val near = maxOf(proximity, pressAmt)
-    // Putih di atas kotak olive; saat terangkat keluar dari kotak (di atas gelembung putih) kembali olive.
-    val iconColor = lerp(lerp(BnbColors.Brown, Color.White, proximity), BnbColors.Olive, raise)
+    // Hijau tua di atas pil kaca; saat terangkat keluar dari pil (di atas gelembung putih) hijau olive.
+    val iconColor = lerp(lerp(BnbColors.Brown, BnbColors.OliveDeep, proximity), BnbColors.Olive, raise)
     val description = tab.label.lowercase().replaceFirstChar { it.uppercase() }
     val interaction = remember { MutableInteractionSource() }
     Box(
@@ -426,7 +436,7 @@ private fun TabItem(
         }
         Text(
             text = tab.label,
-            color = Color.White,
+            color = BnbColors.OliveDeep,
             fontSize = 9.5.sp,
             lineHeight = 10.sp,
             fontWeight = FontWeight.Bold,

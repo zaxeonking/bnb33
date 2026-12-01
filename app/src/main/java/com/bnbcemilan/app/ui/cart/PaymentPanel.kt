@@ -13,6 +13,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -225,20 +227,20 @@ private fun CashPanel(
 ) {
     PayBox(modifier.bringIntoViewRequester(cashRequester)) {
         FieldLabel("Cara membayar tunai")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SegOption(
                 label = "Uang Pas",
-                icon = BnbIcons.Equal,
+                icon = BnbIcons.Cash,
                 selected = checkout.cashMode == Payment.CashMode.EXACT,
                 onClick = { checkout.selectCashMode(Payment.CashMode.EXACT) },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             SegOption(
                 label = "Uang Kembali",
                 icon = BnbIcons.Refresh,
                 selected = checkout.cashMode == Payment.CashMode.CHANGE,
                 onClick = { checkout.selectCashMode(Payment.CashMode.CHANGE) },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
 
