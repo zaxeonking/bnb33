@@ -28,11 +28,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,8 +64,10 @@ import androidx.compose.ui.unit.sp
 import com.bnbcemilan.app.ui.components.rememberReducedMotion
 import com.bnbcemilan.app.ui.icons.BnbIcons
 import com.bnbcemilan.app.ui.theme.BnbColors
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -76,6 +80,12 @@ private val DangerDeep = Color(0xFFB71C1C)
 
 /** Geser sampai sejauh ini (0..1 dari panjang jalur) dihitung selesai. */
 private const val COMPLETE_FRACTION = 0.85f
+
+/**
+ * Kekencangan bulatan mengejar jari (gaya lerp lenis.js): makin besar makin cepat menyusul. Bulatan tidak
+ * lompat-lompat mengikuti tiap event sentuh, tapi meluncur halus; ~30 = ketinggalan sekitar 1-2 frame.
+ */
+private const val FOLLOW_RATE = 30f
 
 /**
  * Tombol "geser untuk memesan" (gaya video referensi). Bulatan putih bergambar keranjang digeser ke
@@ -103,6 +113,15 @@ internal fun SlideToOrder(
         label = "slideMorph",
     )
     val offset = remember { Animatable(0f) }
+    // Posisi jari (target) dan pengejarnya; bulatan mengejar target tiap frame, bukan loncat per event.
+    var dragTarget by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    val followJob = remember { arrayOfNulls<Job>(1) }
+    val knobScale by animateFloatAsState(
+        targetValue = if (dragging && !reduced) 1.07f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        label = "knobScale",
+    )
     // Penolakan: jalur memerah + ikon X bergetar saat form belum bisa dikirim.
     var rejected by remember { mutableStateOf(false) }
     val err by animateFloatAsState(
@@ -129,7 +148,7 @@ internal fun SlideToOrder(
 
         fun complete() {
             scope.launch {
-                offset.animateTo(maxPx, if (reduced) snap() else tween(110))
+                offset.animateTo(maxPx, if (reduced) snap() else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 if (currentSlideComplete()) {
                     armed = true
@@ -198,6 +217,10 @@ internal fun SlideToOrder(
                     .padding(start = KnobPad)
                     .offset { IntOffset((offset.value + shake.value).roundToInt(), 0) }
                     .size(KnobSize)
+                    .graphicsLayer {
+                        scaleX = knobScale
+                        scaleY = knobScale
+                    }
                     .shadow(4.dp, CircleShape, clip = false)
                     .background(knobColor, CircleShape)
                     .semantics {
@@ -209,13 +232,37 @@ internal fun SlideToOrder(
                     .pointerInput(maxPx, armed) {
                         if (armed) return@pointerInput
                         detectHorizontalDragGestures(
-                            onDragStart = { scope.launch { offset.stop() } },
+                            onDragStart = {
+                                followJob[0]?.cancel()
+                                dragging = true
+                                scope.launch { offset.stop() }
+                                dragTarget = offset.value
+                                // Tiap frame: bulatan mengejar posisi jari dengan peluruhan eksponensial (lerp lenis).
+                                followJob[0] = scope.launch {
+                                    var last = withFrameNanos { it }
+                                    while (true) {
+                                        val now = withFrameNanos { it }
+                                        val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                                        last = now
+                                        val a = if (reduced) 1f else 1f - exp(-dt * FOLLOW_RATE)
+                                        offset.snapTo(offset.value + (dragTarget - offset.value) * a)
+                                    }
+                                }
+                            },
                             onHorizontalDrag = { change, dx ->
                                 change.consume()
-                                scope.launch { offset.snapTo((offset.value + dx).coerceIn(0f, maxPx)) }
+                                dragTarget = (dragTarget + dx).coerceIn(0f, maxPx)
                             },
-                            onDragEnd = { if (offset.value >= maxPx * COMPLETE_FRACTION) complete() else backToStart() },
-                            onDragCancel = { backToStart() },
+                            onDragEnd = {
+                                followJob[0]?.cancel()
+                                dragging = false
+                                if (dragTarget >= maxPx * COMPLETE_FRACTION) complete() else backToStart()
+                            },
+                            onDragCancel = {
+                                followJob[0]?.cancel()
+                                dragging = false
+                                backToStart()
+                            },
                         )
                     },
                 contentAlignment = Alignment.Center,
@@ -232,10 +279,20 @@ internal fun SlideToOrder(
                 } else {
                     // Keranjang berubah pelan-pelan jadi centang mengikuti posisi geseran:
                     // mulai bergerak sedikit setelah digeser, sudah jadi ✓ utuh di titik selesai.
+                    val pop by animateFloatAsState(
+                        targetValue = if (progress >= 0.98f && !reduced) 1.18f else 1f,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                        label = "checkPop",
+                    )
                     CartToCheckIcon(
                         progress = smooth(((progress - 0.06f) / (COMPLETE_FRACTION - 0.06f)).coerceIn(0f, 1f)),
                         tint = BnbColors.Dark,
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier
+                            .size(28.dp)
+                            .graphicsLayer {
+                                scaleX = pop
+                                scaleY = pop
+                            },
                     )
                 }
             }
