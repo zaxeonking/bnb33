@@ -14,6 +14,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,28 +49,50 @@ fun AppHeader(
     onBellClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Tema sama dengan layar istirahat: gradasi olive + dua lingkaran putih transparan.
+    val bandShape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .shadow(8.dp, bandShape, clip = false, ambientColor = Color(0x40000000), spotColor = Color(0x40000000))
+            .clip(bandShape)
+            .drawBehind {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0f to Color(0xFF6B8A3A),
+                            0.38f to BnbColors.Olive,
+                            1f to BnbColors.OliveDeep,
+                        ),
+                        center = Offset(size.width / 2f, 0f),
+                        radius = size.width * 1.1f,
+                    )
+                )
+                drawCircle(Color.White.copy(alpha = 0.09f), 90.dp.toPx(), Offset(size.width - 10.dp.toPx(), size.height))
+                drawCircle(Color.White.copy(alpha = 0.07f), 60.dp.toPx(), Offset(20.dp.toPx(), 0f))
+            },
+    ) {
     Row(
-        modifier = modifier
+        modifier = Modifier
             .statusBarsPadding()
             .wrapWidth()
-            .padding(top = 10.dp, bottom = 6.dp),
+            .padding(top = 10.dp, bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val logoShape = CircleShape
+        val logoShape = RoundedCornerShape(18.dp)
         Box(
             Modifier
-                .size(60.dp)
-                .shadow(4.dp, logoShape, clip = false, ambientColor = Color(0x302D2D2D), spotColor = Color(0x302D2D2D))
-                .background(BnbColors.Cream, logoShape)
-                .border(1.dp, BnbColors.Line, logoShape),
+                .size(62.dp)
+                .shadow(6.dp, logoShape, clip = false, ambientColor = Color(0x40000000), spotColor = Color(0x40000000))
+                .background(BnbColors.Cream, logoShape),
             contentAlignment = Alignment.Center,
         ) {
             Image(
                 painter = painterResource(R.drawable.logo),
                 contentDescription = "BnB Cemilan",
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.size(46.dp),
+                modifier = Modifier.size(50.dp),
             )
         }
         Column(Modifier.weight(1f)) {
@@ -72,7 +100,7 @@ fun AppHeader(
             Text(
                 text = greeting.substringBefore(',').trim() + ",",
                 fontSize = 13.sp,
-                color = BnbColors.Muted,
+                color = Color.White.copy(alpha = 0.88f),
                 maxLines = 1,
             )
             Text(
@@ -80,21 +108,24 @@ fun AppHeader(
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 20.sp,
                 lineHeight = 24.sp,
-                color = BnbColors.OliveDeep,
+                color = Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = "Mau jajan apa hari ini?",
                 fontSize = 12.sp,
-                color = BnbColors.Muted,
+                color = HeaderGold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
         BellButton(unreadCount, onBellClick)
     }
+    }
 }
+
+private val HeaderGold = Color(0xFFFFD08A)
 
 @Composable
 private fun BellButton(unread: Int, onClick: () -> Unit) {
@@ -103,16 +134,15 @@ private fun BellButton(unread: Int, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(46.dp)
-            .shadow(3.dp, CircleShape, clip = false, ambientColor = Color(0x1A2D2D2D), spotColor = Color(0x1A2D2D2D))
-            .background(Color.White.copy(alpha = 0.8f), CircleShape)
-            .border(1.dp, BnbColors.Line, CircleShape)
+            .background(Color.White.copy(alpha = 0.12f), CircleShape)
+            .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = BnbIcons.Bell,
             contentDescription = description,
-            tint = BnbColors.Brown,
+            tint = Color.White,
             modifier = Modifier.size(22.dp),
         )
         CountBadge(count = unread, modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp))

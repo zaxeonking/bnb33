@@ -95,7 +95,7 @@ fun HomeBanner(onOrder: () -> Unit, modifier: Modifier = Modifier) {
     }
 
     val shape = RoundedCornerShape(24.dp)
-    Box(modifier.fillMaxWidth().height(196.dp).clip(shape)) {
+    Box(modifier.fillMaxWidth().height(224.dp).clip(shape)) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             BannerPage(Slides[page % Slides.size], onOrder)
         }

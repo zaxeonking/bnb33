@@ -20,6 +20,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import com.bnbcemilan.app.ui.glass.GlassScaffold
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -161,12 +162,34 @@ fun HomeScreen(
     // Dari panel, Kembali menutup panel lebih dulu (kembali ke tiga tombol).
     BackHandler(enabled = panel != null) { panelName = null }
 
+    val homeScroll = rememberScrollState()
+    // Kolom cari + chip kategori melayang sebagai kaca di atas isi, hanya saat tidak ada panel terbuka.
+    GlassScaffold(
+        modifier = modifier,
+        showHeader = panel == null,
+        scrollFraction = { (homeScroll.value / 48f).coerceIn(0f, 1f) },
+        header = {
+            Column(Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().widthIn(max = 1200.dp).padding(top = 4.dp, bottom = 4.dp)) {
+                HomeSearch(
+                    onClick = onOpenSearch,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+                HomeChips(
+                    bestSellerReady = state.bestSellerReady,
+                    selected = safeCategory,
+                    onSelect = { category = it },
+                    onOpenMenu = onOpenMenu,
+                )
+            }
+        },
+    ) { headerHeight ->
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(homeScroll),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Spacer(Modifier.height(headerHeight))
         AnimatedContent(
             targetState = panel,
             transitionSpec = {
@@ -205,6 +228,7 @@ fun HomeScreen(
 
         HomeFooter(bottomSpace)
     }
+    }
 
     detailId?.let { id ->
         val p = catalog.product(id)
@@ -231,8 +255,8 @@ fun HomeScreen(
 // ------------------------------------------------------------------ Menu di beranda
 
 private const val HOME_MAX_ITEMS = 4
-private val HomeCardWidth = 176.dp
-private val HomeCardHeight = 218.dp
+private val HomeCardWidth = 196.dp
+private val HomeCardHeight = 256.dp
 
 @Composable
 private fun HomeMenu(
@@ -250,16 +274,6 @@ private fun HomeMenu(
     onAdd: (String) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().widthIn(max = 1200.dp).padding(top = 4.dp)) {
-        HomeSearch(
-            onClick = onOpenSearch,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-        )
-        HomeChips(
-            bestSellerReady = state.bestSellerReady,
-            selected = selected,
-            onSelect = onSelect,
-            onOpenMenu = onOpenMenu,
-        )
         HomeBanner(
             onOrder = onOpenMenu,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),

@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import com.bnbcemilan.app.ui.components.ScrollToTopButton
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
@@ -88,20 +90,25 @@ fun OrdersScreen(
         }
     }
 
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val topScope = androidx.compose.runtime.rememberCoroutineScope()
+    val showTop by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex >= 2 } }
+    Box(modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    // Judul "Pesanan Saya" terkunci di atas; hanya daftar pesanan yang scroll.
+    OrdersHeader(
+        syncing = syncing,
+        showRefresh = orders.isNotEmpty(),
+        onRefresh = onRefresh,
+        modifier = Modifier.wrapWidth(640.dp),
+    )
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        state = listState,
+        modifier = Modifier.weight(1f).fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = PaddingValues(top = 4.dp, bottom = bottomSpace + 12.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = bottomSpace + 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "header") {
-            OrdersHeader(
-                syncing = syncing,
-                showRefresh = orders.isNotEmpty(),
-                onRefresh = onRefresh,
-                modifier = Modifier.wrapWidth(640.dp),
-            )
-        }
         if (orders.isEmpty()) {
             item(key = "empty") { EmptyOrders(onGoMenu, Modifier.wrapWidth(520.dp)) }
         } else {
@@ -114,6 +121,13 @@ fun OrdersScreen(
                 )
             }
         }
+    }
+    }
+    ScrollToTopButton(
+        visible = showTop,
+        onClick = { topScope.launch { listState.animateScrollToItem(0) } },
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomSpace + 8.dp),
+    )
     }
 
     val target = reviewing

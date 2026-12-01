@@ -165,6 +165,15 @@ fun AppRoot(container: AppContainer) {
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomSpace = TabBarSpace + navBottom
 
+    // Header olive -> ikon status bar putih; saat header disembunyikan (checkout) kembali gelap.
+    val hdrView = androidx.compose.ui.platform.LocalView.current
+    val hdrHidden = tab == AppTab.CART && (checkout.step == CartStep.CHECKOUT || checkout.step == CartStep.SKELETON)
+    androidx.compose.runtime.SideEffect {
+        (hdrView.context as? android.app.Activity)?.window?.let {
+            androidx.core.view.WindowCompat.getInsetsController(it, hdrView).isAppearanceLightStatusBars = hdrHidden
+        }
+    }
+
     Box(
         Modifier
             .fillMaxSize()

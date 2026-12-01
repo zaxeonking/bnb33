@@ -4,6 +4,7 @@ import com.bnbcemilan.app.ui.icons.BnbIcons
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import com.bnbcemilan.app.ui.components.ScrollToTopButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -99,10 +102,14 @@ internal fun CheckoutForm(
     // Total berubah (katalog diperbarui): pilihan pecahan lama tak berlaku lagi.
     LaunchedEffect(total) { checkout.syncCashChoice(total) }
 
+    val formScroll = rememberScrollState()
+    val topScope = androidx.compose.runtime.rememberCoroutineScope()
+    val showTop by remember { androidx.compose.runtime.derivedStateOf { formScroll.value > 600 } }
+    Box(modifier.fillMaxSize()) {
     Column(
-        modifier
+        Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(formScroll),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.wrapWidth(520.dp).padding(top = 6.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
@@ -222,6 +229,13 @@ internal fun CheckoutForm(
               }
             }
         }
+    }
+    // Di atas kaki (total + tombol Pesan), bukan di atas tab bar: di Checkout kakinya sudah di atas tab bar.
+    ScrollToTopButton(
+        visible = showTop,
+        onClick = { topScope.launch { formScroll.animateScrollTo(0) } },
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+    )
     }
 }
 

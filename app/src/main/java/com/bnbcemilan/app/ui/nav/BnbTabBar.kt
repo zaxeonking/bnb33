@@ -6,6 +6,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -35,6 +36,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -122,7 +124,7 @@ fun BnbTabBar(
         Box(
             modifier = modifier
                 .height(DockHeight)
-                .shadow(14.dp, shape, ambientColor = Color(0x402D2D2D), spotColor = Color(0x402D2D2D))
+                .shadow(14.dp, shape, clip = false, ambientColor = Color(0x402D2D2D), spotColor = Color(0x402D2D2D))
                 .glassPanel(backdrop, shape)
                 .border(1.dp, Color.White.copy(alpha = 0.7f), shape),
         ) {
@@ -134,11 +136,16 @@ fun BnbTabBar(
                 val spec: AnimationSpec<Float> =
                     if (reduced) snap() else tween(TabDrag.ANIM_MS, easing = SettleEasing)
 
-                // Posisi indikator (px). Saat jari menggeser, nilainya dipegang di dragBlob.
+                // Posisi indikator (px). Saat jari menggeser, nilainya dihitung dari dragStart, dragFinger, dan catchUp.
                 val blob = remember { Animatable(index * itemPx) }
                 var dragging by remember { mutableStateOf(false) }
-                var dragBlob by remember { mutableFloatStateOf(0f) }
-                val blobPx = if (dragging) dragBlob else blob.value
+                // Saat digeser: indikator meluncur dari posisi awal (dragStart) ke bawah jari (dragFinger), lalu menempel ke jari.
+                var dragStart by remember { mutableFloatStateOf(0f) }
+                var dragFinger by remember { mutableFloatStateOf(0f) }
+                val catchUp = remember { Animatable(1f) }
+                // Tab yang sedang ditekan/ditahan (-1 = tidak ada): ikonnya ikut terangkat walau tidak digeser.
+                var pressedIndex by remember { mutableIntStateOf(-1) }
+                val blobPx = if (dragging) dragStart + (dragFinger - dragStart) * catchUp.value else blob.value
 
                 // Pindah tab lewat ketukan / tombol Kembali / notifikasi: indikator meluncur ke sana.
                 LaunchedEffect(index, itemPx) {
@@ -161,16 +168,26 @@ fun BnbTabBar(
                             val lockPx = TabDrag.LOCK_DP.dp.toPx()
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                pressedIndex = (down.position.x / itemPx).toInt().coerceIn(0, tabs.size - 1)
                                 val tracker = VelocityTracker()
                                 tracker.addPosition(down.uptimeMillis, down.position)
                                 val startX = down.position.x
                                 val startY = down.position.y
                                 val startBlob = blob.value
+                                val startTab = TabDrag.tabAt(startBlob, itemPx, tabs.size)
+                                val pressedTab = pressedIndex
+                                // Jari mendarat di tab lain dari yang aktif: indikator meluncur ke jari dulu, baru mengikuti.
+                                val grabsOther = pressedTab != startTab
+                                val maxBlob = itemPx * (tabs.size - 1)
+                                fun fingerBlob(x: Float, dx: Float): Float =
+                                    if (grabsOther) (x - itemPx / 2f).coerceIn(0f, maxBlob)
+                                    else TabDrag.clampBlob(startBlob, dx, itemPx, tabs.size)
                                 var locked = false
                                 var hovered = TabDrag.tabAt(startBlob, itemPx, tabs.size)
                                 var lastDx = 0f
                                 var lastBlob = startBlob
 
+                                try {
                                 while (true) {
                                     val event = awaitPointerEvent(PointerEventPass.Initial)
                                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -182,8 +199,15 @@ fun BnbTabBar(
                                         if (change.pressed) {
                                             if (abs(dx) >= lockPx && abs(dx) > abs(dy)) {
                                                 locked = true
-                                                dragging = true
-                                                scope.launch { blob.stop() }
+                                                pressedIndex = -1
+                                                dragStart = startBlob
+                                                dragFinger = fingerBlob(change.position.x, dx)
+                                                scope.launch {
+                                                    blob.stop()
+                                                    catchUp.snapTo(if (grabsOther) 0f else 1f)
+                                                    dragging = true
+                                                    if (grabsOther) catchUp.animateTo(1f, if (reduced) snap() else tween(160, easing = FastOutSlowInEasing))
+                                                }
                                             } else if (abs(dy) >= lockPx) {
                                                 break // gerak vertikal: bukan geser tab, biarkan ketukan/gestur lain
                                             }
@@ -195,8 +219,8 @@ fun BnbTabBar(
                                     if (locked) {
                                         change.consume()
                                         lastDx = dx
-                                        lastBlob = TabDrag.clampBlob(startBlob, dx, itemPx, tabs.size)
-                                        dragBlob = lastBlob
+                                        dragFinger = fingerBlob(change.position.x, dx)
+                                        lastBlob = dragStart + (dragFinger - dragStart) * catchUp.value
                                         val now = TabDrag.tabAt(lastBlob, itemPx, tabs.size)
                                         if (now != hovered) {
                                             hovered = now
@@ -207,7 +231,7 @@ fun BnbTabBar(
                                             val dpPerMs = vx / density.density / 1000f
                                             val dxDp = lastDx / density.density
                                             val dest = TabDrag.destination(
-                                                startIndex = TabDrag.tabAt(startBlob, itemPx, tabs.size),
+                                                startIndex = if (grabsOther) pressedTab else startTab,
                                                 blobPx = lastBlob,
                                                 dx = dxDp,
                                                 velocity = dpPerMs,
@@ -225,6 +249,9 @@ fun BnbTabBar(
                                             break
                                         }
                                     }
+                                }
+                                } finally {
+                                    pressedIndex = -1
                                 }
                             }
                         },
@@ -255,6 +282,7 @@ fun BnbTabBar(
                                 isSelected = tab == selected,
                                 proximity = TabDrag.proximity(blobPx, itemPx, i),
                                 lift = lift,
+                                pressed = pressedIndex == i,
                                 badge = if (tab == AppTab.CART) cartCount else 0,
                                 onClick = { onSelect(tab) },
                                 modifier = Modifier.weight(1f),
@@ -278,11 +306,22 @@ private fun TabItem(
     proximity: Float,
     /** 0..1: seberapa "terangkat" ikon saat jari menggeser. */
     lift: Float,
+    /** true bila jari sedang menekan/menahan tab ini (tanpa geser). */
+    pressed: Boolean,
     badge: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val color = lerp(BnbColors.Brown, BnbColors.Olive, proximity)
+    val reduced = rememberReducedMotion()
+    val pressAmt by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = if (reduced) snap() else spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        label = "tabPress",
+    )
+    // Terangkat karena digeser (lift x proximity) atau karena ditekan/ditahan (pressAmt).
+    val raise = maxOf(lift * proximity, pressAmt)
+    val near = maxOf(proximity, pressAmt)
+    val color = lerp(BnbColors.Brown, BnbColors.Olive, near)
     val description = when {
         tab == AppTab.CART && badge > 0 -> "Keranjang, $badge item"
         else -> tab.label.lowercase().replaceFirstChar { it.uppercase() }
@@ -303,13 +342,13 @@ private fun TabItem(
             Modifier
                 .graphicsLayer {
                     // Ikon di bawah jari membesar dan naik keluar dari kapsul (tidak ada clip).
-                    val grow = 0.18f * proximity + 0.22f * lift * proximity
+                    val grow = 0.18f * near + 0.22f * raise
                     scaleX = 1f + grow
                     scaleY = 1f + grow
-                    translationY = -(1.dp.toPx() * proximity) - (14.dp.toPx() * lift * proximity)
+                    translationY = -(1.dp.toPx() * near) - (14.dp.toPx() * raise)
                 }
                 // Gelembung kaca kecil di belakang ikon yang terangkat; ikut transformasi di atas.
-                .drawBehind { drawGlassBubble(lift * proximity) },
+                .drawBehind { drawGlassBubble(raise) },
         ) {
             Icon(
                 imageVector = tab.icon(),

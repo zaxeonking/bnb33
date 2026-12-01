@@ -33,10 +33,13 @@ import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.bnbcemilan.app.ui.components.ScrollToTopButton
+import com.bnbcemilan.app.ui.glass.GlassScaffold
 import com.bnbcemilan.app.ui.icons.BnbIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -178,8 +181,16 @@ fun MenuScreen(
         detailId = p.id
     }
 
-    Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.widthIn(max = 1200.dp).fillMaxWidth()) {
+    Box(modifier.fillMaxSize()) {
+    GlassScaffold(
+        modifier = Modifier,
+        showHeader = true,
+        scrollFraction = {
+            if (listState.firstVisibleItemIndex > 0) 1f
+            else (listState.firstVisibleItemScrollOffset / 48f).coerceIn(0f, 1f)
+        },
+        header = {
+          Column(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 1200.dp).fillMaxWidth()) {
             SearchField(
                 value = query,
                 onChange = { query = it },
@@ -198,14 +209,15 @@ fun MenuScreen(
                     })
                 }
             }
-        }
-
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+          }
+        },
+    ) { headerHeight ->
+        BoxWithConstraints(Modifier.fillMaxSize()) {
             val contentWidth = if (maxWidth > 1200.dp) 1200.dp else maxWidth
             val columns = gridColumns(contentWidth)
             when {
                 state.products.isEmpty() && state.status == CatalogStatus.ERROR -> Column(
-                    Modifier.fillMaxSize(),
+                    Modifier.fillMaxSize().padding(top = headerHeight),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     ErrorState(
@@ -214,12 +226,13 @@ fun MenuScreen(
                         retrying = state.refreshing,
                     )
                 }
-                state.products.isEmpty() && state.status == CatalogStatus.LOADING -> LoadingState("Memuat menu…")
+                state.products.isEmpty() && state.status == CatalogStatus.LOADING ->
+                    Box(Modifier.fillMaxSize().padding(top = headerHeight)) { LoadingState("Memuat menu…") }
                 else -> LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    contentPadding = PaddingValues(top = 6.dp, bottom = bottomSpace + 16.dp),
+                    contentPadding = PaddingValues(top = headerHeight + 6.dp, bottom = bottomSpace + 16.dp),
                 ) {
                     when (view) {
                         is MenuView.Empty -> item(key = "empty") {
@@ -232,6 +245,14 @@ fun MenuScreen(
                 }
             }
         }
+    }
+
+    val showTop by remember { derivedStateOf { listState.firstVisibleItemIndex >= 2 } }
+    ScrollToTopButton(
+        visible = showTop,
+        onClick = { scope.launch { listState.animateScrollToItem(0) } },
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomSpace + 8.dp),
+    )
     }
 
     detailId?.let { id ->
