@@ -32,6 +32,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.ui.draw.clip
@@ -173,8 +176,11 @@ fun MenuScreen(
         lastFilter = filterKey
     }
     LaunchedEffect(safeCategory, chips) {
-        val idx = chips.indexOfFirst { it.id == safeCategory }
-        if (idx >= 0) chipState.animateScrollToItem((idx - 1).coerceAtLeast(0))
+        // "Semua Menu" dipin di luar LazyRow, jadi indeks di LazyRow = chips tanpa ALL_CAT.
+        val scrollable = chips.filter { it.id != MenuRules.ALL_CAT }
+        val idx = scrollable.indexOfFirst { it.id == safeCategory }
+        if (safeCategory == MenuRules.ALL_CAT) chipState.animateScrollToItem(0)
+        else if (idx >= 0) chipState.animateScrollToItem((idx - 1).coerceAtLeast(0))
     }
 
     val addedFlash = remember { com.bnbcemilan.app.ui.menu.AddedFlash() }
@@ -208,21 +214,7 @@ fun MenuScreen(
         }
     }
     val chipRow: @Composable () -> Unit = {
-        Box(Modifier.fillMaxWidth().background(BnbColors.Cream), contentAlignment = Alignment.TopCenter) {
-            LazyRow(
-                state = chipState,
-                flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling(),
-                modifier = Modifier.widthIn(max = 1200.dp).fillMaxWidth(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                itemsIndexed(chips, key = { _, c -> c.id }) { _, c ->
-                    CategoryChip(c, active = c.id == safeCategory, onClick = {
-                        if (c.id != safeCategory) category = c.id
-                    })
-                }
-            }
-        }
+        ChipRow(chips, safeCategory, chipState, onSelect = { if (it != safeCategory) category = it })
     }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalAddedFlash provides addedFlash) {
@@ -420,6 +412,110 @@ private fun SearchField(
                 Icon(BnbIcons.Close, contentDescription = null, tint = BnbColors.Muted, modifier = Modifier.size(18.dp))
             }
         }
+    }
+}
+
+/**
+ * Baris chip: "Semua Menu" terkunci di pojok kiri (tidak ikut menggulir). Saat chip lain digeser ke kiri,
+ * teksnya memudar perlahan (parallax: bergeser lebih lambat dari gulir) dan border menyusut sampai
+ * pas mengelilingi ikon saja. Lebar chip menyusut searah gulir 1:1, jadi jarak ke chip berikutnya tetap.
+ */
+@Composable
+private fun ChipRow(
+    chips: List<MenuChip>,
+    active: String,
+    chipState: androidx.compose.foundation.lazy.LazyListState,
+    onSelect: (String) -> Unit,
+) {
+    val all = chips.firstOrNull { it.id == MenuRules.ALL_CAT }
+    val rest = remember(chips) { chips.filter { it.id != MenuRules.ALL_CAT } }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
+    val minW = 42.dp
+    // ikon (13) + ikon (16) + jarak (6) + teks + padding kanan (14)
+    val fullW = with(density) { (measurer.measure(all?.name ?: "", style).size.width).toDp() } + 49.dp
+    val deltaPx = with(density) { (fullW - minW).toPx() }.coerceAtLeast(1f)
+    val progress by remember(deltaPx) {
+        derivedStateOf {
+            if (chipState.firstVisibleItemIndex > 0) 1f
+            else (chipState.firstVisibleItemScrollOffset / deltaPx).coerceIn(0f, 1f)
+        }
+    }
+
+    Box(Modifier.fillMaxWidth().background(BnbColors.Cream), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.widthIn(max = 1200.dp).fillMaxWidth()) {
+            LazyRow(
+                state = chipState,
+                flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling(),
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(
+                    start = if (all != null) 16.dp + fullW + 8.dp else 16.dp,
+                    end = 16.dp, top = 6.dp, bottom = 10.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                itemsIndexed(rest, key = { _, c -> c.id }) { _, c ->
+                    CategoryChip(c, active = c.id == active, onClick = { onSelect(c.id) })
+                }
+            }
+            if (all != null) {
+                // Alas krem menutupi chip lain yang meluncur di belakang chip terkunci.
+                Box(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .background(BnbColors.Cream)
+                        .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 10.dp),
+                ) {
+                    val p = progress
+                    PinnedAllChip(
+                        chip = all,
+                        active = all.id == active,
+                        width = androidx.compose.ui.unit.lerp(fullW, minW, p),
+                        progress = p,
+                        onClick = { onSelect(all.id) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PinnedAllChip(chip: MenuChip, active: Boolean, width: Dp, progress: Float, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(999.dp)
+    val spec = androidx.compose.animation.core.tween<androidx.compose.ui.graphics.Color>(220)
+    val bg = androidx.compose.animation.animateColorAsState(if (active) BnbColors.OliveDeep else BnbColors.White, spec, label = "pinBg").value
+    val fg = androidx.compose.animation.animateColorAsState(if (active) BnbColors.White else BnbColors.Dark, spec, label = "pinFg").value
+    val line = androidx.compose.animation.animateColorAsState(if (active) BnbColors.OliveDeep else BnbColors.Line, spec, label = "pinLine").value
+    val iconTint = androidx.compose.animation.animateColorAsState(if (active) BnbColors.White else BnbColors.OliveDeep, spec, label = "pinIcon").value
+    Box(
+        Modifier
+            .width(width)
+            .height(42.dp)
+            .pressScale(0.95f)
+            .background(bg, shape)
+            .border(1.5.dp, line, shape)
+            .clip(shape)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics { selected = active; contentDescription = chip.name },
+    ) {
+        Icon(
+            BnbIcons.Grid, contentDescription = null, tint = iconTint,
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 13.dp).size(16.dp),
+        )
+        Text(
+            chip.name, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .graphicsLayer {
+                    // Parallax: teks bergeser ke kiri lebih lambat dari gulir sambil memudar lebih dulu.
+                    translationX = -progress * 14.dp.toPx()
+                    alpha = (1f - progress * 1.7f).coerceIn(0f, 1f)
+                }
+                .padding(start = 35.dp)
+                .wrapContentWidth(Alignment.Start, unbounded = true),
+        )
     }
 }
 

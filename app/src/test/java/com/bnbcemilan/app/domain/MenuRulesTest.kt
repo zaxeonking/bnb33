@@ -36,8 +36,8 @@ class MenuRulesTest {
 
     @Test fun chips_order_withAndWithoutBestSeller() {
         val with = MenuRules.chips(cats, bestSellerReady = true)
-        assertEquals(listOf(MenuRules.BS_CAT, MenuRules.ALL_CAT, "serundeng", "bakar", "camilan"), with.map { it.id })
-        assertTrue(with[0].isBestSeller)
+        assertEquals(listOf(MenuRules.ALL_CAT, MenuRules.BS_CAT, "serundeng", "bakar", "camilan"), with.map { it.id })
+        assertTrue(with[1].isBestSeller)
         val without = MenuRules.chips(cats, bestSellerReady = false)
         assertEquals(MenuRules.ALL_CAT, without.first().id)
         assertEquals("Semua Menu", without.first().name)

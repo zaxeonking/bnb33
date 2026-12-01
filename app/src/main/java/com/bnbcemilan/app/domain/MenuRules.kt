@@ -56,10 +56,10 @@ object MenuRules {
         return q.split(' ').all { hay.contains(it) }
     }
 
-    /** Best Seller (bila data penjualan siap) → Semua Menu → kategori database. */
+    /** Semua Menu → Best Seller (bila data penjualan siap) → kategori database. */
     fun chips(categories: List<Category>, bestSellerReady: Boolean): List<MenuChip> = buildList {
-        if (bestSellerReady) add(MenuChip(BS_CAT, "Best Seller", "#D97706", isBestSeller = true))
         add(MenuChip(ALL_CAT, "Semua Menu", "#2D2D2D"))
+        if (bestSellerReady) add(MenuChip(BS_CAT, "Best Seller", "#D97706", isBestSeller = true))
         categories.forEach { add(MenuChip(it.id, it.name, it.color)) }
     }
 
