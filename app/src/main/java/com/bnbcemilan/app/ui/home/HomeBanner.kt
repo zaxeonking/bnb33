@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -96,13 +97,18 @@ fun HomeBanner(onOrder: () -> Unit, modifier: Modifier = Modifier, scrollY: () -
     val pager = rememberPagerState(initialPage = startPage, pageCount = { LOOP_PAGES })
     val reduced = rememberReducedMotion()
 
-    // Geser otomatis; berhenti selama jari menyentuh dan timer mulai ulang tiap pindah halaman.
+    // Geser otomatis tiap 3 detik. Efek TIDAK boleh bergantung pada isScrollInProgress: animasi geser
+    // sendiri mengubahnya jadi true, sehingga efek dibatalkan di tengah jalan dan banner macet.
+    // Berhenti selama jari menyentuh banner; timer mulai ulang setelah dilepas.
     // Mode kurangi-animasi tetap berganti otomatis, hanya tanpa animasi geser.
-    LaunchedEffect(pager.currentPage, pager.isScrollInProgress, reduced) {
-        if (pager.isScrollInProgress) return@LaunchedEffect
-        delay(AUTO_SLIDE_MS)
-        if (reduced) pager.scrollToPage(pager.currentPage + 1)
-        else pager.animateScrollToPage(pager.currentPage + 1, animationSpec = tween(650, easing = FastOutSlowInEasing))
+    val dragged by pager.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(dragged, reduced) {
+        if (dragged) return@LaunchedEffect
+        while (true) {
+            delay(AUTO_SLIDE_MS)
+            if (reduced) pager.scrollToPage(pager.currentPage + 1)
+            else pager.animateScrollToPage(pager.currentPage + 1, animationSpec = tween(650, easing = FastOutSlowInEasing))
+        }
     }
 
     val shape = RoundedCornerShape(24.dp)

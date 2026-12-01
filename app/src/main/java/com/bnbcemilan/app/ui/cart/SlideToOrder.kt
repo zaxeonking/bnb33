@@ -64,6 +64,8 @@ private val TrackHeight = 60.dp
 private val KnobSize = 52.dp
 private val KnobPad = 4.dp
 private val Lime = Color(0xFFA5E85A)
+private val Danger = Color(0xFFE53935)
+private val DangerDeep = Color(0xFFB71C1C)
 
 /** Geser sampai sejauh ini (0..1 dari panjang jalur) dihitung selesai. */
 private const val COMPLETE_FRACTION = 0.85f
@@ -94,6 +96,14 @@ internal fun SlideToOrder(
         label = "slideMorph",
     )
     val offset = remember { Animatable(0f) }
+    // Penolakan: jalur memerah + ikon X bergetar saat form belum bisa dikirim.
+    var rejected by remember { mutableStateOf(false) }
+    val err by animateFloatAsState(
+        targetValue = if (rejected) 1f else 0f,
+        animationSpec = if (reduced) snap() else tween(160),
+        label = "slideErr",
+    )
+    val shake = remember { Animatable(0f) }
     val currentSlideComplete by rememberUpdatedState(onSlideComplete)
 
     BoxWithConstraints(modifier.height(TrackHeight)) {
@@ -117,7 +127,16 @@ internal fun SlideToOrder(
                 if (currentSlideComplete()) {
                     armed = true
                 } else {
-                    delay(120)
+                    rejected = true
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (!reduced) {
+                        val amp = with(density) { 9.dp.toPx() }
+                        for (dir in listOf(-1f, 1f, -1f, 1f, -0.6f, 0.6f, 0f)) {
+                            shake.animateTo(dir * amp, tween(55))
+                        }
+                    }
+                    delay(350)
+                    rejected = false
                     offset.animateTo(
                         0f,
                         if (reduced) snap() else spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium),
@@ -141,7 +160,7 @@ internal fun SlideToOrder(
                     .fillMaxSize()
                     .shadow(5.dp, CircleShape, clip = false, ambientColor = Color(0x40435524), spotColor = Color(0x40435524))
                     .clip(CircleShape)
-                    .background(Brush.verticalGradient(listOf(BnbColors.Olive, BnbColors.OliveDeep))),
+                    .background(Brush.verticalGradient(listOf(lerp(BnbColors.Olive, Danger, err), lerp(BnbColors.OliveDeep, DangerDeep, err)))),
             ) {
                 // Isian terang mengikuti bulatan.
                 // Hanya tampak saat bulatan sudah bergeser; ujung kanannya bulat mengikuti bulatan
@@ -165,12 +184,12 @@ internal fun SlideToOrder(
                         .graphicsLayer { alpha = (1f - progress * 1.6f).coerceIn(0f, 1f) },
                 )
             }
-            val knobColor = lerp(Color.White, Lime, ((progress - 0.8f) / 0.2f).coerceIn(0f, 1f))
+            val knobColor = lerp(lerp(Color.White, Lime, ((progress - 0.8f) / 0.2f).coerceIn(0f, 1f)), Danger, err)
             Box(
                 Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = KnobPad)
-                    .offset { IntOffset(offset.value.roundToInt(), 0) }
+                    .offset { IntOffset((offset.value + shake.value).roundToInt(), 0) }
                     .size(KnobSize)
                     .shadow(4.dp, CircleShape, clip = false)
                     .background(knobColor, CircleShape)
@@ -194,7 +213,18 @@ internal fun SlideToOrder(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(BnbIcons.Cart, contentDescription = null, tint = BnbColors.Dark, modifier = Modifier.size(26.dp))
+                if (err > 0.5f) {
+                    Icon(
+                        BnbIcons.Close,
+                        contentDescription = "Belum bisa memesan",
+                        tint = Color.White,
+                        modifier = Modifier
+                            .size(28.dp)
+                            .graphicsLayer { rotationZ = shake.value / 9.dp.toPx() * 14f },
+                    )
+                } else {
+                    Icon(BnbIcons.Cart, contentDescription = null, tint = BnbColors.Dark, modifier = Modifier.size(26.dp))
+                }
             }
         }
 

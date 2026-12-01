@@ -90,12 +90,12 @@ internal fun gridColumns(width: Dp): Int = when {
     else -> 2
 }
 
-/** Tab Menu tidak punya "Semua Menu": kategori tak sah → Best Seller (bila siap) atau kategori pertama. */
+/** Kategori aktif di tab Menu: Semua Menu selalu sah; Best Seller tanpa data / kategori hilang → Semua Menu. */
 internal fun menuCategory(current: String, categories: List<com.bnbcemilan.app.domain.model.Category>, bestSellerReady: Boolean): String = when {
+    current == MenuRules.ALL_CAT -> current
     current == MenuRules.BS_CAT && bestSellerReady -> current
     categories.any { it.id == current } -> current
-    bestSellerReady -> MenuRules.BS_CAT
-    else -> categories.firstOrNull()?.id ?: MenuRules.ALL_CAT
+    else -> MenuRules.ALL_CAT
 }
 
 /**
@@ -145,6 +145,7 @@ fun MenuScreen(
     val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(focusSearch) {
         if (focusSearch) {
+            category = MenuRules.ALL_CAT
             runCatching { searchFocus.requestFocus() }
             onFocusSearchHandled()
         }
@@ -153,7 +154,7 @@ fun MenuScreen(
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val chips = remember(state.categories, state.bestSellerReady) {
-        MenuRules.chips(state.categories, state.bestSellerReady).filter { it.id != MenuRules.ALL_CAT }
+        MenuRules.chips(state.categories, state.bestSellerReady)
     }
     val view = remember(state.products, state.categories, safeCategory, debounced, state.bestSellerFill) {
         MenuRules.view(state.products, state.categories, safeCategory, debounced, state.bestSellerFill)
@@ -195,7 +196,10 @@ fun MenuScreen(
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 SearchField(
                     value = query,
-                    onChange = { query = it },
+                    onChange = {
+                        query = it
+                        if (it.isNotBlank()) category = MenuRules.ALL_CAT
+                    },
                     onSearch = { focus.clearFocus() },
                     focusRequester = searchFocus,
                     modifier = Modifier.widthIn(max = 1200.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
@@ -439,6 +443,9 @@ private fun CategoryChip(chip: MenuChip, active: Boolean, onClick: () -> Unit) {
     ) {
         if (chip.isBestSeller) {
             Icon(BnbIcons.Flame, contentDescription = null, tint = androidx.compose.animation.animateColorAsState(if (active) BnbColors.White else BnbColors.Orange, androidx.compose.animation.core.tween(220), label = "chipIcon").value, modifier = Modifier.size(16.dp))
+        }
+        if (chip.id == MenuRules.ALL_CAT) {
+            Icon(BnbIcons.Grid, contentDescription = null, tint = androidx.compose.animation.animateColorAsState(if (active) BnbColors.White else BnbColors.OliveDeep, androidx.compose.animation.core.tween(220), label = "chipAllIcon").value, modifier = Modifier.size(16.dp))
         }
         Text(chip.name, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }

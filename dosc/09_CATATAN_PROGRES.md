@@ -57,7 +57,7 @@ Laporkan hasil ke chat berikutnya sebelum lanjut Fase 7.
 - Kotlin mendukung komentar BERSARANG: jangan menulis `/*` (mis. `/api/*`) di dalam komentar `/** ... */`. Tulis `/api/...`.
 - Font Poppins belum dibundel (pakai font sistem). Tambahkan file font ke `res/font/` lalu pasang di `Type.kt` (tak bisa diunduh dari sisi Claude tanpa jaringan).
 - NightLock memakai jam perangkat. Web mengoreksi dengan header `Date` server; belum diport (jam HP meleset bisa membuka/menutup kunci salah).
-- Teks "Cara Pesan" memakai tangkapan layar versi web (gambar lama); ganti dengan tangkapan layar aplikasi bila sudah mau.
+- Cara Pesan: gambar lama (tangkapan layar web) SUDAH diganti 6 ilustrasi layar aplikasi (lihat log 2026-12-01 Cara Pesan). Ilustrasi digambar, bukan tangkapan layar asli; ganti file `cara_pesan_1..6.webp` bila ingin screenshot sungguhan (rasio 390:844).
 - `Dp.toPx()` hanya bisa di scope Density (DrawScope, `drawBehind`, `with(density)`). Blok transform `withTransform({ ... })` BUKAN scope Density: hitung nilainya di luar.
 - Log CI sangat panjang (±74 rb baris) karena D8 di AGP 8.13.0 tidak paham metadata Kotlin 2.3 dan mencetak stack trace per class `kotlinx.serialization`. Hanya peringatan. Hilang bila AGP dinaikkan (tunggu keputusan pemilik, aturan "jangan ubah versi di tengah jalan").
 - F5: tambah ke keranjang dari ProductSheet menutup sheet dulu agar toast terlihat (web membiarkan sheet terbuka).
@@ -156,3 +156,9 @@ Laporkan: apakah blur terlihat benar, apakah ada kedipan saat pertama kali tampi
 - `ui/components/Toast.kt`: toast kapsul gelap di bawah diganti spanduk putih bergaya notifikasi Android, turun dari atas (di bawah status bar). Ikon centang olive (peringatan: tanda seru oranye), judul tebal + nama menu. Ketuk atau geser ke atas untuk menutup. Pesan "<menu> ditambahkan ✓" otomatis jadi judul "Berhasil ditambahkan" + nama menu.
 - `ui/menu/ProductCard.kt`: `AddedFlash` + `LocalAddedFlash`. Setelah berhasil menambah dari lembar detail, tombol + di kartu produk itu berubah jadi ✓ (olive) ±1,5 dtk lalu kembali ke + (oranye). Dipasang di `HomeScreen` dan `MenuScreen`.
 - build.gradle.kts: lint disable InvalidFragmentVersionForActivityResult (false positive, MainActivity = ComponentActivity)
+
+| 2026-12-01 | Cara Pesan | Menunggu CI | `HowToCarousel`: 4 langkah (gambar web lama) diganti 6 langkah sesuai alur aplikasi: Pilih Menu, Cek Keranjang, Isi Data Pesanan, Pilih Pembayaran, Geser untuk Memesan, Pantau Pesanan. Gambar baru `cara_pesan_1..6.webp` (600x1299, ilustrasi layar aplikasi dengan sorotan oranye pada elemen kunci). Hanya `HowToCarousel.kt` + aset yang berubah. Belum dibuild di sisi Claude. |
+
+| 2026-12-01 | Cara Pesan v2 | Menunggu CI | Ilustrasi buatan diganti 4 screenshot asli aplikasi (`cara_pesan_1..4.webp`: beranda, keranjang, form checkout, QRIS). Status bar dipotong, nama pada form diganti "Budi". Langkah jadi 4 lagi; `cara_pesan_5/6.webp` dihapus. |
+
+| 2026-12-01 | Ulasan dari notifikasi | Menunggu CI | Notifikasi tahap "Pesanan Selesai" kini punya 5 bintang yang bisa diketuk langsung (tampilan ringkas + diperluas, `notif_rating_small/big.xml`). Ketuk bintang -> `ReviewActionReceiver` -> `NotifReviewer.submit` mengirim ulasan ke `api/reviews` untuk SEMUA produk di pesanan itu (kirim ulang = ubah, jadi ganti bintang aman), notifikasi yang sama diperbarui ("Terima kasih! Kamu memberi N bintang"). Setelah bintang terkirim muncul tombol "Tambah komentar" (balasan inline, `RemoteInput`); komentar ikut terkirim ke semua produk. Android 6 (API 23) tak punya balasan inline: tombol membuka tab Pesanan. Tahap lain tetap notifikasi biasa. Tes: `RatingTextTest`. Belum dibuild/diuji di perangkat di sisi Claude. |

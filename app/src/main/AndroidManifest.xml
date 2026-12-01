@@ -50,6 +50,11 @@
             </intent-filter>
         </service>
 
+        <!-- Bintang & komentar langsung dari notifikasi "Pesanan Selesai". Tidak diekspor (hanya PendingIntent milik app). -->
+        <receiver
+            android:name=".notify.ReviewActionReceiver"
+            android:exported="false" />
+
         <!-- Hanya dipakai bila pesan bertipe "notification" (mis. tes dari Firebase Console) -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"

@@ -56,10 +56,10 @@ import kotlinx.coroutines.launch
 private data class HowStep(val image: Int, val title: String, val text: String)
 
 private val Steps = listOf(
-    HowStep(R.drawable.cara_pesan_1, "Pilih Menu", "Telusuri menu per kategori atau cari makanan favoritmu."),
-    HowStep(R.drawable.cara_pesan_2, "Masukkan ke Keranjang", "Tekan tombol + pada menu, pilih variasi bila ada, lalu buka keranjang."),
-    HowStep(R.drawable.cara_pesan_3, "Isi Data Pesanan", "Isi nama, kelas, dan pilih diambil sendiri atau diantar."),
-    HowStep(R.drawable.cara_pesan_4, "Bayar", "Pilih QRIS (unggah bukti bayar) atau Cash, lalu kirim pesanan."),
+    HowStep(R.drawable.cara_pesan_1, "Pilih Menu", "Telusuri menu per kategori atau cari jajanan favoritmu, lalu tekan tombol + untuk menambahkan."),
+    HowStep(R.drawable.cara_pesan_2, "Cek Keranjang", "Atur jumlah dengan + / −, hapus yang tidak jadi, lalu tekan Lanjut Pesan."),
+    HowStep(R.drawable.cara_pesan_3, "Isi Data Pesanan", "Isi nama dan kelas, pilih Ambil sendiri atau Diantar, tulis catatan bila perlu, lalu pilih QRIS atau Cash."),
+    HowStep(R.drawable.cara_pesan_4, "Bayar & Geser", "QRIS: scan, bayar sesuai nominal, unggah bukti. Cash: pilih uang pas atau kembali. Lalu geser tombol untuk memesan; pantau statusnya di tab Pesanan."),
 )
 
 /** Carousel "Cara Pesan": geser dengan snap ke tengah, titik penunjuk, dan panah (muncul bila bisa digeser). */
