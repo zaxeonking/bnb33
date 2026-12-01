@@ -75,7 +75,7 @@ import com.bnbcemilan.app.domain.MenuSection
 import com.bnbcemilan.app.domain.MenuView
 import com.bnbcemilan.app.domain.model.Product
 import com.bnbcemilan.app.ui.components.ErrorState
-import com.bnbcemilan.app.ui.components.LoadingState
+import com.bnbcemilan.app.ui.components.MenuGridSkeleton
 import com.bnbcemilan.app.ui.theme.BnbColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -236,7 +236,7 @@ fun MenuScreen(
                     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                         menuTop()
                         chipRow()
-                        Box(Modifier.weight(1f).fillMaxWidth()) { LoadingState("Memuat menu…") }
+                        Box(Modifier.weight(1f).fillMaxWidth().widthIn(max = 1200.dp)) { MenuGridSkeleton(columns) }
                     }
                 else -> LazyColumn(
                     state = listState,

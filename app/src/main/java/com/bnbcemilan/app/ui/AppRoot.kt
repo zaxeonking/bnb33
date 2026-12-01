@@ -209,16 +209,17 @@ fun AppRoot(container: AppContainer) {
                         if (reducedMotion) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else {
-                            // Searah perpindahan: ke tab di kanan -> halaman baru masuk dari kanan.
-                            val dir = NavRules.direction(initialState, targetState)
-                            (slideInHorizontally(tween(TabDrag.ANIM_MS, easing = FastOutSlowInEasing)) { w -> dir * w / 10 } +
-                                fadeIn(tween(220, delayMillis = 90))) togetherWith
-                                (slideOutHorizontally(tween(TabDrag.ANIM_MS, easing = FastOutSlowInEasing)) { w -> -dir * w / 10 } +
-                                    fadeOut(tween(150))) using SizeTransform(clip = false)
+                            // Tanpa geser horizontal: pita olive (HeaderBridge) ikut isi halaman, jadi
+                            // bila digeser/dipudarkan tepi bundarnya tampak berkedip di bawah header.
+                            // Halaman lama tetap utuh di bawah, halaman baru memudar masuk di atasnya.
+                            fadeIn(tween(TabDrag.ANIM_MS * 2 / 3, easing = FastOutSlowInEasing)) togetherWith
+                                fadeOut(tween(TabDrag.ANIM_MS), targetAlpha = 0.999f) using SizeTransform(clip = false)
                         }
                     },
                     label = "tabTransition",
                 ) { current ->
+                  // Latar Cream tak tembus: halaman baru menutup halaman lama selagi memudar masuk.
+                  Box(Modifier.fillMaxSize().background(BnbColors.Cream)) {
                   stateHolder.SaveableStateProvider(current.name) {
                     when (current) {
                         AppTab.HOME -> HomeScreen(
@@ -281,6 +282,7 @@ fun AppRoot(container: AppContainer) {
                         )
                         AppTab.PROFILE -> ProfileScreen(bottomSpace = bottomSpace)
                     }
+                  }
                   }
                 }
             }

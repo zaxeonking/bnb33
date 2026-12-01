@@ -103,7 +103,7 @@ import com.bnbcemilan.app.domain.MenuSection
 import com.bnbcemilan.app.domain.MenuView
 import com.bnbcemilan.app.domain.model.Category
 import com.bnbcemilan.app.ui.components.ErrorState
-import com.bnbcemilan.app.ui.components.LoadingState
+import com.bnbcemilan.app.ui.components.HomeSectionsSkeleton
 import com.bnbcemilan.app.ui.menu.ProductCard
 import com.bnbcemilan.app.ui.menu.ProductSheet
 import com.bnbcemilan.app.ui.menu.addMany
@@ -288,7 +288,7 @@ private fun HomeMenu(
                 onRetry = onRetry,
                 retrying = state.refreshing,
             )
-            state.products.isEmpty() -> LoadingState("Memuat menu…")
+            state.products.isEmpty() -> HomeSectionsSkeleton(HomeCardWidth, HomeCardHeight)
             view is MenuView.Empty -> Column(
                 Modifier.fillMaxWidth().padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

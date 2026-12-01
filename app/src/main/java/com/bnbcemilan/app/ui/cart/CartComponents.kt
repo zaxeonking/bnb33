@@ -254,31 +254,6 @@ internal fun GhostButton(
     }
 }
 
-/** Kotak kerangka (shimmer berupa denyut transparansi; dimatikan bila animasi sistem mati). */
-@Composable
-internal fun Skel(modifier: Modifier = Modifier, height: Dp, widthFraction: Float = 1f, radius: Dp = 10.dp) {
-    val reduced = rememberReducedMotion()
-    val alpha = if (reduced) {
-        1f
-    } else {
-        val transition = rememberInfiniteTransition(label = "skel")
-        val a by transition.animateFloat(
-            initialValue = 0.55f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(750), RepeatMode.Reverse),
-            label = "skelAlpha",
-        )
-        a
-    }
-    Box(
-        modifier
-            .fillMaxWidth(widthFraction)
-            .heightIn(min = height, max = height)
-            .alpha(alpha)
-            .background(Color(0xFFEAE4D8), RoundedCornerShape(radius)),
-    )
-}
-
 /** Baris "label ... nilai" untuk ringkasan. */
 @Composable
 internal fun SummaryCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {

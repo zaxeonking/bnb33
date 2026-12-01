@@ -73,6 +73,8 @@ import com.bnbcemilan.app.ui.components.BnbButton
 import com.bnbcemilan.app.ui.components.Clipboard
 import com.bnbcemilan.app.ui.components.ErrorState
 import com.bnbcemilan.app.ui.components.LoadingState
+import com.bnbcemilan.app.ui.components.Skel
+import com.bnbcemilan.app.ui.components.CartSkeleton
 import com.bnbcemilan.app.ui.components.WhatsApp
 import com.bnbcemilan.app.ui.components.wrapWidth
 import com.bnbcemilan.app.ui.theme.BnbColors
@@ -340,7 +342,7 @@ private fun CartBody(
                 retrying = catalogState.refreshing,
             )
         } else {
-            LoadingState("Memuat keranjang\u2026")
+            CartSkeleton()
         }
         return
     }

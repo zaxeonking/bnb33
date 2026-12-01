@@ -156,7 +156,7 @@ fun ReviewSheet(
             )
 
             when (loadState) {
-                LoadState.LOADING -> Text("Memuat ulasanmu…", fontSize = 12.5.sp, color = BnbColors.Muted)
+                LoadState.LOADING -> com.bnbcemilan.app.ui.components.ReviewsSkeleton(rows = 1)
                 LoadState.FAILED -> Text(
                     "Ulasan sebelumnya belum bisa dimuat. Ketuk untuk coba lagi.",
                     fontSize = 12.5.sp,

@@ -353,7 +353,7 @@ private fun ReviewsSection(state: ReviewsState) {
         Text("Ulasan", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark)
         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when (state) {
-                ReviewsState.Loading -> Hint("Memuat ulasan…")
+                ReviewsState.Loading -> com.bnbcemilan.app.ui.components.ReviewsSkeleton()
                 ReviewsState.Failed -> Hint("Ulasan belum bisa dimuat.")
                 is ReviewsState.Loaded ->
                     if (state.reviews.isEmpty()) Hint("Belum ada ulasan untuk produk ini.")
