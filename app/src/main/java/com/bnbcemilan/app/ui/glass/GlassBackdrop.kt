@@ -21,6 +21,9 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -106,6 +109,18 @@ fun Modifier.glassPanel(backdrop: GlassBackdrop, shape: Shape): Modifier {
         ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(GlassRules.SATURATION) })
     }
     val tint = remember(blur) { GlassRules.tint(blur) }
+    // Butiran kasar halus (noise) yang diulang sebagai ubin; dibuat sekali.
+    val grain = remember {
+        val n = GlassRules.GRAIN_TILE_PX
+        val rnd = java.util.Random(33)
+        val px = IntArray(n * n) {
+            val a = (rnd.nextFloat() * GlassRules.GRAIN_ALPHA * 255f).toInt()
+            val v = if (rnd.nextBoolean()) 0xFFFFFF else 0x5A4630
+            (a shl 24) or v
+        }
+        val bmp = android.graphics.Bitmap.createBitmap(px, n, n, android.graphics.Bitmap.Config.ARGB_8888)
+        ShaderBrush(ImageShader(bmp.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
+    }
 
     return this
         .then(if (blur) Modifier.onGloballyPositioned { panelOrigin = it.positionInRoot() } else Modifier)
@@ -146,6 +161,9 @@ fun Modifier.glassPanel(backdrop: GlassBackdrop, shape: Shape): Modifier {
                     listOf(top.copy(alpha = tint.top), bottom.copy(alpha = tint.bottom)),
                 ),
             )
+
+            // Tekstur kasar halus di atas lapisan warna.
+            clipPath(clip) { drawRect(grain) }
 
             // Pantulan cahaya lembut dari kiri-atas.
             val line = GlassRules.sheenLine(size.width, size.height)

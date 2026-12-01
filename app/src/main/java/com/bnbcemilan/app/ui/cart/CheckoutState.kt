@@ -302,6 +302,13 @@ class CheckoutState(
         return !errors.any
     }
 
+    /** Periksa isi form tanpa mengirim (dipakai geser-untuk-memesan sebelum konfirmasi). Kolom salah ditandai. */
+    fun validateForm(lines: List<CartLine>): Boolean {
+        if (submitting || lines.isEmpty() || step != CartStep.CHECKOUT) return false
+        keypadOpen = false
+        return validate(lines.sumOf { it.subtotal })
+    }
+
     /** "PESAN SEKARANG". [lines] = isi keranjang saat ini (sama dengan yang ditampilkan di layar). */
     fun submit(lines: List<CartLine>) {
         if (submitting || lines.isEmpty() || step != CartStep.CHECKOUT) return

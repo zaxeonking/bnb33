@@ -16,9 +16,9 @@ class GlassRulesTest {
 
     @Test fun latarKacaMengikutiWeb() {
         val blur = GlassRules.tint(true)
-        assertEquals(0.78f, blur.top, 0.0001f)
-        assertEquals(0.56f, blur.bottom, 0.0001f)
-        // makin ke bawah makin bening
+        assertEquals(0.90f, blur.top, 0.0001f)
+        assertEquals(0.86f, blur.bottom, 0.0001f)
+        // makin ke bawah sedikit lebih bening
         assertTrue(blur.top > blur.bottom)
     }
 

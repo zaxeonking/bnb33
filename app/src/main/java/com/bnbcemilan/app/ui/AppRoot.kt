@@ -51,6 +51,7 @@ import com.bnbcemilan.app.ui.components.wrapWidth
 import com.bnbcemilan.app.ui.home.HomeScreen
 import com.bnbcemilan.app.ui.nav.AppTab
 import com.bnbcemilan.app.ui.nav.BnbTabBar
+import com.bnbcemilan.app.ui.tabs.ProfileScreen
 import com.bnbcemilan.app.ui.nav.NavRules
 import com.bnbcemilan.app.ui.nav.TabBarSpace
 import com.bnbcemilan.app.ui.nav.TabDrag
@@ -278,13 +279,14 @@ fun AppRoot(container: AppContainer) {
                             },
                             bottomSpace = bottomSpace,
                         )
+                        AppTab.PROFILE -> ProfileScreen(bottomSpace = bottomSpace)
                     }
                   }
                 }
             }
         }
 
-        if (!imeVisible && !checkout.keypadOpen) {
+        if (!imeVisible && !checkout.keypadOpen && !hdrHidden) {
             BnbTabBar(
                 selected = tab,
                 cartCount = cartCount,
@@ -305,7 +307,7 @@ fun AppRoot(container: AppContainer) {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = if (checkout.keypadOpen) 232.dp else if (imeVisible) 16.dp else TabBarSpace + 12.dp),
+                .padding(bottom = if (checkout.keypadOpen) 232.dp else if (imeVisible) 16.dp else if (hdrHidden) 150.dp else TabBarSpace + 32.dp),
         )
 
         if (showNotif) {

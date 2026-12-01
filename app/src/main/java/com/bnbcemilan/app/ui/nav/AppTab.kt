@@ -1,11 +1,12 @@
 package com.bnbcemilan.app.ui.nav
 
-/** Empat tab utama, urutan sama dengan TAB_ORDER di web. */
+/** Lima tab utama. Keranjang di tengah (tombol besar menonjol); Profil menyusul halamannya nanti. */
 enum class AppTab(val label: String) {
     HOME("BERANDA"),
     MENU("MENU"),
     CART("KERANJANG"),
-    ORDERS("PESANAN");
+    ORDERS("PESANAN"),
+    PROFILE("PROFIL");
 
     companion object {
         /** Nama tersimpan -> tab; nilai tak dikenal jatuh ke Beranda. */

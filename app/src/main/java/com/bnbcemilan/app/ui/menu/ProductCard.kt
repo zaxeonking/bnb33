@@ -71,7 +71,7 @@ fun ProductCard(
     val dim = if (sold) 0.38f else 1f
     Box(
         modifier
-            .shadow(2.dp, CardShape, clip = false)
+            .then(if (compact) Modifier.bottomSoftShadow(CardShape) else Modifier.shadow(2.dp, CardShape, clip = false))
             .background(BnbColors.White, CardShape)
             .border(1.dp, BnbColors.Line.copy(alpha = 0.6f), CardShape)
             .clickable(onClick = onOpen, role = Role.Button),
@@ -107,7 +107,7 @@ fun ProductCard(
                 Spacer(Modifier.weight(1f))
                 Spacer(Modifier.height(if (compact) 4.dp else 10.dp))
                 Row(
-                    Modifier.fillMaxWidth().height(if (compact) 38.dp else 44.dp),
+                    Modifier.fillMaxWidth().height(if (compact) 46.dp else 52.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -133,7 +133,7 @@ private fun AddButton(name: String, compact: Boolean, onClick: () -> Unit) {
     val pressed by interaction.collectIsPressedAsState()
     Box(
         Modifier
-            .size(if (compact) 42.dp else 48.dp)
+            .size(if (compact) 46.dp else 52.dp)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "Tambah $name" },
         contentAlignment = Alignment.Center,
@@ -141,15 +141,15 @@ private fun AddButton(name: String, compact: Boolean, onClick: () -> Unit) {
         Box(
             Modifier
                 .scale(if (pressed) 0.88f else 1f)
-                .size(if (compact) 34.dp else 40.dp)
+                .size(if (compact) 40.dp else 46.dp)
                 .shadow(4.dp, CircleShape, ambientColor = BnbColors.Orange, spotColor = BnbColors.Orange)
                 .background(if (pressed) BnbColors.OrangeDeep else BnbColors.Orange, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                "+", color = BnbColors.White,
-                fontSize = if (compact) 20.sp else 24.sp, lineHeight = if (compact) 20.sp else 24.sp,
-                fontWeight = FontWeight.Medium,
+            // Ikon plus simetris (bukan huruf "+") supaya tepat di tengah lingkaran.
+            Icon(
+                BnbIcons.Plus, contentDescription = null, tint = BnbColors.White,
+                modifier = Modifier.size(if (compact) 22.dp else 26.dp),
             )
         }
     }
@@ -238,3 +238,19 @@ private fun SoldStamp(modifier: Modifier = Modifier) {
         )
     }
 }
+
+/** Bayangan tipis hanya di sisi bawah kotak: beberapa lapis transparan yang bergeser ke bawah (jalan di semua versi Android). */
+internal fun Modifier.bottomSoftShadow(shape: RoundedCornerShape, color: Color = Color(0xFF2D2D2D)): Modifier =
+    drawBehind {
+        val corner = androidx.compose.ui.geometry.CornerRadius(18.dp.toPx())
+        for (i in 1..5) {
+            val dy = i * 0.9.dp.toPx()
+            val inset = (i * 0.4f).dp.toPx()
+            drawRoundRect(
+                color = color.copy(alpha = 0.05f),
+                topLeft = androidx.compose.ui.geometry.Offset(inset, dy),
+                size = androidx.compose.ui.geometry.Size(size.width - 2 * inset, size.height),
+                cornerRadius = corner,
+            )
+        }
+    }

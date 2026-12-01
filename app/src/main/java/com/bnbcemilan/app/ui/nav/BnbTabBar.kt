@@ -27,6 +27,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.runtime.State
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -83,6 +99,12 @@ import com.bnbcemilan.app.ui.theme.BnbColors
 
 private val DockHeight = 64.dp
 
+/** Bagian tombol tengah yang menonjol di atas bar. */
+private val Protrude = 28.dp
+private val CenterDia = 58.dp
+private val CenterRing = 5.dp
+private val HeaderGold = Color(0xFFFFD08A)
+
 /** Tinggi bar + jarak bawah, dipakai layar untuk memberi ruang agar isi tidak tertutup. */
 val TabBarSpace: Dp = DockHeight + 24.dp
 
@@ -91,6 +113,7 @@ private fun AppTab.icon(): ImageVector = when (this) {
     AppTab.MENU -> BnbIcons.Menu
     AppTab.CART -> BnbIcons.Cart
     AppTab.ORDERS -> BnbIcons.Orders
+    AppTab.PROFILE -> BnbIcons.User
 }
 
 /**
@@ -110,7 +133,9 @@ fun BnbTabBar(
 ) {
     val tabs = AppTab.entries
     val reduced = rememberReducedMotion()
-    val shape = CircleShape
+    val shape = RoundedCornerShape(26.dp)
+    // Tab yang sedang ditekan/ditahan (-1 = tidak ada): ikonnya ikut terangkat walau tidak digeser.
+    var pressedIndex by remember { mutableIntStateOf(-1) }
     // Label tab tidak ikut membesar di atas 1,3x supaya "KERANJANG" tetap muat.
     val base = LocalDensity.current
     val capped = Density(base.density, base.fontScale.coerceAtMost(1.3f))
@@ -121,14 +146,25 @@ fun BnbTabBar(
     val currentOnSelect by rememberUpdatedState(onSelect)
 
     CompositionLocalProvider(LocalDensity provides capped) {
-        Box(
-            modifier = modifier
-                .height(DockHeight)
-                .shadow(14.dp, shape, clip = false, ambientColor = Color(0x402D2D2D), spotColor = Color(0x402D2D2D))
-                .glassPanel(backdrop, shape)
-                .border(1.dp, Color.White.copy(alpha = 0.7f), shape),
-        ) {
-            BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)) {
+        // Wadah setinggi bar + bagian tombol tengah yang menonjol. Wadah sendiri tidak menangkap sentuhan,
+        // jadi area kosong di atas bar tetap meneruskan sentuhan ke isi halaman.
+        Box(modifier = modifier.height(DockHeight + Protrude)) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(DockHeight)
+                    .shadow(14.dp, shape, clip = false, ambientColor = Color(0x402D2D2D), spotColor = Color(0x402D2D2D))
+                    .glassPanel(backdrop, shape)
+                    .border(1.dp, Color.White.copy(alpha = 0.7f), shape),
+            )
+            BoxWithConstraints(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(DockHeight)
+                    .padding(horizontal = 6.dp),
+            ) {
                 val density = LocalDensity.current
                 val itemWidth = maxWidth / tabs.size
                 val itemPx = with(density) { itemWidth.toPx() }
@@ -143,8 +179,6 @@ fun BnbTabBar(
                 var dragStart by remember { mutableFloatStateOf(0f) }
                 var dragFinger by remember { mutableFloatStateOf(0f) }
                 val catchUp = remember { Animatable(1f) }
-                // Tab yang sedang ditekan/ditahan (-1 = tidak ada): ikonnya ikut terangkat walau tidak digeser.
-                var pressedIndex by remember { mutableIntStateOf(-1) }
                 val blobPx = if (dragging) dragStart + (dragFinger - dragStart) * catchUp.value else blob.value
 
                 // Pindah tab lewat ketukan / tombol Kembali / notifikasi: indikator meluncur ke sana.
@@ -256,48 +290,84 @@ fun BnbTabBar(
                             }
                         },
                 ) {
-                    // Indikator aktif (melar sedikit saat digeser, seperti tetesan cair)
+                    // Indikator aktif: kotak membulat (melar sedikit saat digeser, seperti tetesan cair).
+                    // Memudar saat melintasi tombol tengah karena tombol itu punya tanda aktifnya sendiri.
+                    val blobW = minOf(itemWidth - 4.dp, 60.dp)
+                    val blobH = 52.dp
+                    val blobWpx = with(density) { blobW.toPx() }
+                    val blobHpx = with(density) { blobH.toPx() }
+                    val barPx = with(density) { DockHeight.toPx() }
+                    val centerNear = TabDrag.proximity(blobPx, itemPx, CENTER_INDEX)
                     Box(
                         Modifier
-                            .offset { IntOffset(blobPx.roundToInt(), 0) }
-                            .width(itemWidth)
-                            .fillMaxHeight()
+                            .offset { IntOffset((blobPx + (itemPx - blobWpx) / 2f).roundToInt(), ((barPx - blobHpx) / 2f).roundToInt()) }
+                            .size(blobW, blobH)
                             .graphicsLayer {
-                                scaleX = 1f + 0.12f * lift
-                                scaleY = 1f - 0.06f * lift
+                                scaleX = (1f + 0.12f * lift) * (1f - 0.35f * centerNear)
+                                scaleY = (1f - 0.06f * lift) * (1f - 0.35f * centerNear)
+                                alpha = 1f - centerNear
                             }
-                            .clip(CircleShape)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(BnbColors.Olive.copy(alpha = 0.24f), BnbColors.Olive.copy(alpha = 0.12f))
-                                )
-                            )
-                            .border(1.dp, BnbColors.Olive.copy(alpha = 0.3f), CircleShape)
+                            .shadow(6.dp, RoundedCornerShape(18.dp), clip = false, ambientColor = BnbColors.Olive, spotColor = BnbColors.Olive)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Brush.verticalGradient(listOf(BnbColors.Olive, BnbColors.OliveDeep)))
+                            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(18.dp))
                     )
 
                     Row(Modifier.fillMaxSize()) {
                         tabs.forEachIndexed { i, tab ->
-                            TabItem(
-                                tab = tab,
-                                isSelected = tab == selected,
-                                proximity = TabDrag.proximity(blobPx, itemPx, i),
-                                lift = lift,
-                                pressed = pressedIndex == i,
-                                badge = if (tab == AppTab.CART) cartCount else 0,
-                                onClick = { onSelect(tab) },
-                                modifier = Modifier.weight(1f),
-                            )
+                            if (tab == AppTab.CART) {
+                                CenterTabItem(
+                                    isSelected = tab == selected,
+                                    proximity = TabDrag.proximity(blobPx, itemPx, i),
+                                    lift = lift,
+                                    pressed = pressedIndex == i,
+                                    badge = cartCount,
+                                    onClick = { onSelect(tab) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            } else {
+                                TabItem(
+                                    tab = tab,
+                                    isSelected = tab == selected,
+                                    proximity = TabDrag.proximity(blobPx, itemPx, i),
+                                    lift = lift,
+                                    pressed = pressedIndex == i,
+                                    onClick = { onSelect(tab) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
                     }
                 }
             }
+            // Bagian tombol tengah yang menonjol di atas bar: area ketuk sendiri (bentuk lingkaran),
+            // di luar area geser bar supaya tidak menghalangi isi halaman di sekitarnya.
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .size(CenterDia, Protrude)
+                    .clip(GenericShape { size, _ -> addOval(Rect(0f, 0f, size.width, size.width)) })
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onPress = {
+                                pressedIndex = CENTER_INDEX
+                                try { tryAwaitRelease() } finally { pressedIndex = -1 }
+                            },
+                            onTap = { currentOnSelect(AppTab.CART) },
+                        )
+                    },
+            )
         }
     }
 }
 
+/** Tab ke-3 (Keranjang) selalu di tengah. */
+private const val CENTER_INDEX = 2
+
 /** Percepatan lembut dengan sedikit melampaui tujuan lalu mengendap (rasa "cair"). */
 private val SettleEasing = CubicBezierEasing(0.22f, 1.25f, 0.36f, 1f)
 
+/** Tab samping: ikon saja; yang aktif (di bawah indikator) ikonnya naik sedikit dan labelnya muncul di dalam kotak. */
 @Composable
 private fun TabItem(
     tab: AppTab,
@@ -308,7 +378,6 @@ private fun TabItem(
     lift: Float,
     /** true bila jari sedang menekan/menahan tab ini (tanpa geser). */
     pressed: Boolean,
-    badge: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -321,13 +390,11 @@ private fun TabItem(
     // Terangkat karena digeser (lift x proximity) atau karena ditekan/ditahan (pressAmt).
     val raise = maxOf(lift * proximity, pressAmt)
     val near = maxOf(proximity, pressAmt)
-    val color = lerp(BnbColors.Brown, BnbColors.Olive, near)
-    val description = when {
-        tab == AppTab.CART && badge > 0 -> "Keranjang, $badge item"
-        else -> tab.label.lowercase().replaceFirstChar { it.uppercase() }
-    }
+    // Putih di atas kotak olive; saat terangkat keluar dari kotak (di atas gelembung putih) kembali olive.
+    val iconColor = lerp(lerp(BnbColors.Brown, Color.White, proximity), BnbColors.Olive, raise)
+    val description = tab.label.lowercase().replaceFirstChar { it.uppercase() }
     val interaction = remember { MutableInteractionSource() }
-    Column(
+    Box(
         modifier = modifier
             .fillMaxHeight()
             .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick)
@@ -335,17 +402,16 @@ private fun TabItem(
                 this.selected = isSelected
                 contentDescription = description
             },
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
                 .graphicsLayer {
-                    // Ikon di bawah jari membesar dan naik keluar dari kapsul (tidak ada clip).
-                    val grow = 0.18f * near + 0.22f * raise
+                    // Ikon aktif naik sedikit memberi ruang label; saat digeser/ditahan naik keluar dari bar (tanpa clip).
+                    val grow = 0.10f * near + 0.22f * raise
                     scaleX = 1f + grow
                     scaleY = 1f + grow
-                    translationY = -(1.dp.toPx() * near) - (14.dp.toPx() * raise)
+                    translationY = -(6.dp.toPx() * proximity) - (14.dp.toPx() * raise)
                 }
                 // Gelembung kaca kecil di belakang ikon yang terangkat; ikut transformasi di atas.
                 .drawBehind { drawGlassBubble(raise) },
@@ -353,22 +419,151 @@ private fun TabItem(
             Icon(
                 imageVector = tab.icon(),
                 contentDescription = null,
-                tint = color,
+                tint = iconColor,
                 modifier = Modifier.size(22.dp),
             )
-            if (tab == AppTab.CART) {
-                CountBadge(count = badge, modifier = Modifier.align(Alignment.TopEnd).offset(x = 12.dp, y = (-8).dp))
-            }
         }
-        Spacer(Modifier.height(3.dp))
         Text(
             text = tab.label,
-            color = color,
-            fontSize = 10.5.sp,
-            lineHeight = 10.5.sp,
+            color = Color.White,
+            fontSize = 9.5.sp,
+            lineHeight = 10.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 0.05.em,
+            letterSpacing = 0.03.em,
             maxLines = 1,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .offset(y = 14.dp)
+                .graphicsLayer { alpha = (proximity * (1f - raise)).coerceIn(0f, 1f) },
+        )
+    }
+}
+
+/**
+ * Tab tengah (Keranjang): tombol bulat besar yang menonjol di atas bar. Saat dipilih (indikator tiba di
+ * sini) tombol membesar sedikit dengan pegas, cincinnya menyala dengan busur cahaya yang berputar, dan
+ * labelnya menebal. Saat ditekan tombol mengecil.
+ */
+@Composable
+private fun CenterTabItem(
+    isSelected: Boolean,
+    /** 1 bila indikator tepat di tab ini; dipakai sebagai "seberapa aktif" supaya animasi ikut meluncurnya indikator. */
+    proximity: Float,
+    lift: Float,
+    pressed: Boolean,
+    badge: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val reduced = rememberReducedMotion()
+    val pressAmt by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = if (reduced) snap() else spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+        label = "centerPress",
+    )
+    val hl = proximity.coerceIn(0f, 1f)
+    // Busur cahaya berputar hanya saat aktif; selain itu diam (tak ada animasi tak berguna).
+    val angle: State<Float> = if (isSelected && !reduced) {
+        rememberInfiniteTransition(label = "centerRing").animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart),
+            label = "centerRingAngle",
+        )
+    } else {
+        remember { mutableStateOf(-60f) }
+    }
+    val labelColor = lerp(BnbColors.Brown, BnbColors.OliveDeep, hl)
+    val description = if (badge > 0) "Keranjang, $badge item" else "Keranjang"
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick)
+            .semantics {
+                this.selected = isSelected
+                contentDescription = description
+            },
+    ) {
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = -Protrude)
+                .size(CenterDia)
+                .graphicsLayer {
+                    val s = (1f - 0.10f * pressAmt) * (1f + 0.08f * hl + 0.04f * lift * hl)
+                    scaleX = s
+                    scaleY = s
+                    translationY = -3.dp.toPx() * hl
+                }
+                // Cahaya oranye di belakang tombol saat aktif.
+                .drawBehind {
+                    if (hl > 0.01f) {
+                        val r = size.minDimension * 0.95f
+                        drawCircle(
+                            Brush.radialGradient(
+                                0.55f to BnbColors.Orange.copy(alpha = 0.34f * hl),
+                                1f to Color.Transparent,
+                                center = center, radius = r,
+                            ),
+                            radius = r,
+                        )
+                    }
+                }
+                .shadow(8.dp, CircleShape, clip = false, ambientColor = Color(0x552D2D2D), spotColor = Color(0x552D2D2D))
+                .background(BnbColors.Cream, CircleShape)
+                .drawWithContent {
+                    drawContent()
+                    // Cincin menyala: garis tipis penuh + busur "komet" yang berputar.
+                    if (hl > 0.01f) {
+                        val stroke = 2.6.dp.toPx()
+                        val r = size.minDimension / 2f - 2.6.dp.toPx()
+                        drawCircle(
+                            HeaderGold.copy(alpha = 0.35f * hl), radius = r,
+                            style = Stroke(width = 1.2.dp.toPx()),
+                        )
+                        rotate(angle.value) {
+                            drawCircle(
+                                Brush.sweepGradient(
+                                    0f to Color.Transparent,
+                                    0.55f to Color.Transparent,
+                                    1f to BnbColors.Orange.copy(alpha = hl),
+                                ),
+                                radius = r,
+                                style = Stroke(width = stroke, cap = StrokeCap.Round),
+                            )
+                        }
+                    }
+                }
+                .padding(CenterRing),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(Brush.verticalGradient(listOf(BnbColors.Orange, BnbColors.OrangeDeep)))
+                    .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = BnbIcons.Cart,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            CountBadge(count = badge, modifier = Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp))
+        }
+        Text(
+            text = AppTab.CART.label,
+            color = labelColor,
+            fontSize = 9.5.sp,
+            lineHeight = 10.sp,
+            fontWeight = if (hl > 0.5f) FontWeight.ExtraBold else FontWeight.Bold,
+            letterSpacing = 0.03.em,
+            maxLines = 1,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp),
         )
     }
 }

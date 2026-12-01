@@ -35,6 +35,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -113,7 +115,14 @@ fun CartScreen(
     val catalogReady = catalogState.status == CatalogStatus.READY || catalogState.products.isNotEmpty()
 
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val footerBottom = if (imeVisible) 0.dp else bottomSpace
+    // Di checkout tab bar disembunyikan, jadi kaki cukup memberi ruang untuk bilah navigasi sistem.
+    val inCheckout = step == CartStep.CHECKOUT || step == CartStep.SKELETON
+    val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val footerBottom = when {
+        imeVisible -> 0.dp
+        inCheckout -> navInset + 12.dp
+        else -> bottomSpace
+    }
 
     // Tombol Kembali: tutup keypad -> kembali ke keranjang (tidak saat mengirim) -> (lainnya ke AppRoot).
     BackHandler(enabled = step == CartStep.CHECKOUT && checkout.keypadOpen) { checkout.closeKeypad() }
@@ -240,12 +249,13 @@ fun CartScreen(
             }
             step == CartStep.CHECKOUT -> FooterBox(footerBottom) {
                 TotalRow("Total Pembayaran", total, strong = true)
-                val label = when {
-                    !checkout.submitting -> "Pesan Sekarang"
-                    checkout.payMethod == PayMethod.QRIS -> "Mengunggah bukti..."
-                    else -> "Menyimpan pesanan..."
-                }
-                OliveButton(label, { checkout.submit(lines) }, Modifier.fillMaxWidth(), enabled = !checkout.submitting, leadingIcon = BnbIcons.Send)
+                SlideToOrder(
+                    submitting = checkout.submitting,
+                    onSlideComplete = { checkout.validateForm(lines) },
+                    onConfirm = { checkout.submit(lines) },
+                    onCancel = { checkout.showCart() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             else -> Unit
         }

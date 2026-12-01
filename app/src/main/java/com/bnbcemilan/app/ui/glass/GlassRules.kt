@@ -8,7 +8,7 @@ import kotlin.math.sin
 
 /**
  * Aturan murni efek kaca (Fase 9). Angka mengikuti `css/liquid.css` bagian `.tabbar`:
- * `blur(20px) saturate(170%)`, latar gradasi 0,78 -> 0,56, dan cadangan datar 0,96 bila blur tak ada.
+ * versi web `blur(20px) saturate(170%)`, di Android dibuat lebih pekat (blur 28, latar 0,90 -> 0,86) supaya isi di belakang tak terbaca, dan cadangan datar 0,96 bila blur tak ada.
  * Tanpa Compose, jadi bisa diuji.
  */
 internal object GlassRules {
@@ -16,17 +16,21 @@ internal object GlassRules {
     const val MIN_BLUR_SDK = 31
 
     /** Sigma blur dalam dp (CSS: blur(20px)). */
-    const val BLUR_RADIUS_DP = 20f
+    const val BLUR_RADIUS_DP = 28f
 
     /** Saturasi warna latar yang diburamkan (CSS: saturate(170%)). */
-    const val SATURATION = 1.7f
+    const val SATURATION = 1.15f
 
     /** Alpha latar kaca (atas, bawah) saat blur sungguhan aktif. */
-    const val TINT_TOP_BLUR = 0.78f
-    const val TINT_BOTTOM_BLUR = 0.56f
+    const val TINT_TOP_BLUR = 0.90f
+    const val TINT_BOTTOM_BLUR = 0.86f
 
     /** Alpha latar datar saat blur tak tersedia (CSS: rgba(248,245,240,.96)). */
     const val TINT_FALLBACK = 0.96f
+
+    /** Butiran kasar halus di atas kaca (alpha puncak 0..1) dan ukuran ubin dalam px. */
+    const val GRAIN_ALPHA = 0.10f
+    const val GRAIN_TILE_PX = 96
 
     /** Pantulan cahaya: sudut CSS, alpha awal, dan titik hilang (0..1 sepanjang garis gradasi). */
     const val SHEEN_ANGLE_DEG = 118f

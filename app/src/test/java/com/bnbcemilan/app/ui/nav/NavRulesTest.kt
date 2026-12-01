@@ -11,14 +11,15 @@ class NavRulesTest {
     }
 
     @Test fun tabLainKembaliKeBeranda() {
-        for (t in listOf(AppTab.MENU, AppTab.CART, AppTab.ORDERS)) {
+        for (t in listOf(AppTab.MENU, AppTab.CART, AppTab.ORDERS, AppTab.PROFILE)) {
             assertTrue(NavRules.interceptsBack(t))
             assertEquals(AppTab.HOME, NavRules.backTarget(t))
         }
     }
 
-    @Test fun urutanTabSamaDenganWeb() {
-        assertEquals(listOf("BERANDA", "MENU", "KERANJANG", "PESANAN"), AppTab.entries.map { it.label })
+    @Test fun urutanTabKeranjangDiTengah() {
+        assertEquals(listOf("BERANDA", "MENU", "KERANJANG", "PESANAN", "PROFIL"), AppTab.entries.map { it.label })
+        assertEquals(AppTab.entries.size / 2, AppTab.CART.ordinal)
     }
 
     @Test fun namaTakDikenalJatuhKeBeranda() {
