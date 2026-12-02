@@ -114,7 +114,7 @@ import com.bnbcemilan.app.ui.menu.addedToast
 import kotlinx.coroutines.launch
 
 /** Empat panel info (satu tampil sekali waktu). Nama dipakai untuk menyimpan state. */
-enum class HomePanel { KONTAK, CARA, SOSIAL, TIM }
+enum class HomePanel { KONTAK, CARA, SOSIAL, TIM, KEBIJAKAN }
 
 private const val ADMIN_EMAIL = "anrasyauqiybahij@gmail.com"
 private const val ADMIN_NAME = "Anra Syauqiy Bahij"
@@ -136,6 +136,7 @@ private val HubItems = listOf(
     HubItem(HomePanel.CARA, "Cara Pesan", "4 langkah mudah", BnbIcons.Phone, BnbColors.Orange),
     HubItem(HomePanel.SOSIAL, "Sosial Media", "Instagram & TikTok", BnbIcons.Globe, BnbColors.Brown),
     HubItem(HomePanel.TIM, "Tim Pengembang", "Anra & Aziz", BnbIcons.Code, BnbColors.Dark),
+    HubItem(HomePanel.KEBIJAKAN, "Kebijakan & Privasi", "Data yang kami pakai", BnbIcons.Lock, BnbColors.OliveDeep),
 )
 
 /** Empat tombol info (Kontak Admin, Cara Pesan, Sosial Media, Tim Pengembang), ditumpuk penuh lebar. Dipakai di tab Profil. */
@@ -336,12 +337,77 @@ fun SocialPanel() {
 
 
 
+@Composable
+fun PrivacyPanel() {
+    val context = LocalContext.current
+    fun failed() = Toast.makeText(context, "Tidak ada aplikasi yang bisa membuka tautan ini.", Toast.LENGTH_SHORT).show()
+    Column(Modifier.wrapWidth(520.dp).padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            "Terakhir diperbarui: $POLICY_UPDATED",
+            fontSize = 12.sp, lineHeight = 16.sp, color = BnbColors.Muted,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+        Text(
+            POLICY_INTRO,
+            fontSize = 14.sp, lineHeight = 21.sp, color = BnbColors.Dark,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+        PolicySections.forEachIndexed { i, section ->
+            CardColumn {
+                Text(
+                    "${i + 1}. ${section.title}",
+                    fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 20.sp, color = BnbColors.OliveDeep,
+                    modifier = Modifier.semantics { heading() },
+                )
+                section.paragraphs.forEach {
+                    Text(it, fontSize = 13.5.sp, lineHeight = 20.sp, color = BnbColors.Dark)
+                }
+                section.bullets.forEach {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("\u2022", fontSize = 13.5.sp, lineHeight = 20.sp, color = BnbColors.Orange, fontWeight = FontWeight.Bold)
+                        Text(it, fontSize = 13.5.sp, lineHeight = 20.sp, color = BnbColors.Dark, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        CardColumn {
+            Text(
+                "${PolicySections.size + 1}. Kontak",
+                fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 20.sp, color = BnbColors.OliveDeep,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                "Pertanyaan atau permintaan penghapusan data? Hubungi admin: $ADMIN_NAME.",
+                fontSize = 13.5.sp, lineHeight = 20.sp, color = BnbColors.Dark,
+            )
+            ContactLink(
+                title = "WhatsApp Admin",
+                subtitle = "Tanya atau minta penghapusan data",
+                icon = BnbIcons.WhatsApp,
+                background = solid(Color(0xFF1FA855)),
+            ) {
+                val text = android.net.Uri.encode("Halo Admin BnB Cemilan, saya ingin bertanya tentang kebijakan privasi.")
+                if (!Links.open(context, "https://wa.me/${StoreConfig.WHATSAPP_NUMBER}?text=$text")) failed()
+            }
+            ContactLink(
+                title = "Kirim Email",
+                subtitle = ADMIN_EMAIL,
+                icon = BnbIcons.Mail,
+                background = solid(BnbColors.Brown),
+            ) {
+                if (!Links.email(context, ADMIN_EMAIL, "Kebijakan Privasi BnB Cemilan")) failed()
+            }
+        }
+    }
+}
+
 /** Judul halaman penuh untuk tiap panel info. */
 fun HomePanel.pageTitle(): String = when (this) {
     HomePanel.KONTAK -> "Kontak Admin"
     HomePanel.CARA -> "Cara Pesan"
     HomePanel.SOSIAL -> "Sosial Media"
     HomePanel.TIM -> "Tim Pengembang"
+    HomePanel.KEBIJAKAN -> "Kebijakan & Privasi"
 }
 
 /**
@@ -384,6 +450,7 @@ fun InfoPageScreen(panel: HomePanel, onBack: () -> Unit, modifier: Modifier = Mo
                 HomePanel.CARA -> HowPanel()
                 HomePanel.SOSIAL -> SocialPanel()
                 HomePanel.TIM -> com.bnbcemilan.app.ui.tabs.DeveloperCard(Modifier.wrapWidth(520.dp).padding(top = 14.dp))
+                HomePanel.KEBIJAKAN -> PrivacyPanel()
             }
         }
     }

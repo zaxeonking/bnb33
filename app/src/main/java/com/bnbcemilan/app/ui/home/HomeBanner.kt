@@ -116,7 +116,7 @@ fun HomeBanner(onOrder: () -> Unit, modifier: Modifier = Modifier, scrollY: () -
     // memotong tombol "Pesan Sekarang" saat font HP besar.
     val bannerHeight = with(androidx.compose.ui.platform.LocalDensity.current) {
         val content = 28.dp + 18.dp + 4.dp + 20.dp +
-            15.sp.toDp() + 22.sp.toDp() * 2 + 16.sp.toDp() * 2 + 18.sp.toDp() + 6.dp
+            15.sp.toDp() + 22.sp.toDp() * 2 + 16.sp.toDp() * 2 + 18.sp.toDp() + 6.dp + 8.dp
         if (content > 208.dp) content else 208.dp
     }
     Box(modifier.fillMaxWidth().height(bannerHeight).clip(shape)) {
@@ -179,6 +179,7 @@ private fun BannerPage(
                 slide.label,
                 color = Color.White,
                 fontSize = 11.sp,
+                lineHeight = 15.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .background(slide.accent, RoundedCornerShape(999.dp))
@@ -209,7 +210,7 @@ private fun BannerPage(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text("Pesan Sekarang", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("Pesan Sekarang", color = Color.White, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Icon(BnbIcons.Chevron, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
             }
         }

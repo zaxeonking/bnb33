@@ -73,10 +73,12 @@ class AppContainer(context: Context) {
      * Selaraskan pekerjaan latar dengan pesanan aktif: jadwalkan/hentikan WorkManager dan daftarkan
      * token FCM + id pesanan aktif ke server. Murah bila tak ada perubahan; aman dipanggil berulang.
      */
-    fun refreshBackground() {
+    fun refreshBackground(force: Boolean = false) {
         appScope.launch {
             backgroundSync.refresh()
-            pushRegistrar.sync()
+            // force = true saat app dibuka: daftarkan ulang token ke server walau tanda lokal tak berubah,
+            // supaya baris token yang sempat terhapus di server (token basi dibersihkan otomatis) pulih sendiri.
+            pushRegistrar.sync(force = force)
         }
     }
 

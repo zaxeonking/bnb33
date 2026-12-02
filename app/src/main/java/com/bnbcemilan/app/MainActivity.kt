@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
         // Seluruhnya berhenti saat app ke latar; di latar/tertutup ditangani FCM + WorkManager (Fase 8).
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                container.refreshBackground()
+                container.refreshBackground(force = true)
                 launch {
                     while (true) {
                         container.statusSync.sync()

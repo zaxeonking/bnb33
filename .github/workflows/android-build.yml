@@ -89,7 +89,7 @@ jobs:
         id: build
         run: |
           set -o pipefail
-          gradle --no-daemon assembleRelease testDebugUnitTest --stacktrace \
+          gradle --no-daemon assembleRelease bundleRelease testDebugUnitTest --stacktrace \
             -PAPI_BASE_URL="$API_BASE_URL" \
             -PVERSION_CODE="${{ github.run_number }}" 2>&1 | tee build.log
 
@@ -141,6 +141,26 @@ jobs:
             echo "## Build berhasil"
             echo "APK release bertanda tangan diunggah ke tab **Releases** (tag v1.0.0)."
             echo "Server: \`${API_BASE_URL:-https://bnb33.vercel.app (default)}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Unggah AAB untuk Play Console
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bnb-cemilan-aab
+          path: app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Catatan AAB
+        if: success()
+        run: |
+          {
+            echo "### AAB untuk Play Console"
+            echo "Unduh dari bagian **Artifacts** run ini: \`bnb-cemilan-aab\`."
+            if [ "${{ steps.signing.outputs.signed }}" != "true" ]; then
+              echo "Peringatan: AAB ini ditandatangani kunci debug (secrets keystore kosong). JANGAN diunggah ke Play Console."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Unggah APK ke GitHub Release

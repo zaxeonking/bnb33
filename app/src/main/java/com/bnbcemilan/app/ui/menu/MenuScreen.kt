@@ -42,6 +42,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -60,6 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -264,27 +267,50 @@ fun MenuScreen(
                         chipRow()
                         Box(Modifier.weight(1f).fillMaxWidth().widthIn(max = 1200.dp)) { MenuGridSkeleton(columns) }
                     }
-                else -> LazyColumn(
-                    state = listState,
-                    flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling(),
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    contentPadding = PaddingValues(top = 0.dp, bottom = bottomSpace + 16.dp),
-                ) {
-                    item(key = "top") { menuTop() }
-                    stickyHeader(key = "chips") { chipRow() }
-                    when (val v = shownView) {
-                        is MenuView.Empty -> item(key = "empty") {
-                            EmptyBox(v, Modifier.widthIn(max = 1200.dp).fillMaxWidth().padding(horizontal = 16.dp).then(fadeLayer))
+                else -> {
+                    // Chip kategori TIDAK lagi jadi stickyHeader di dalam LazyColumn. Sebagai anak list, sentuhan
+                    // di chip ikut dianggap sentuhan ke list sehingga luncuran list berhenti dulu. Sekarang chip
+                    // duduk di lapisan sendiri di atas list (saudara, bukan anak), diposisikan mengikuti gulir:
+                    // menempel di bawah kolom cari, lalu menempel di atas setelah kolom cari lewat. Chip bisa
+                    // digeser kapan saja, bahkan saat list masih meluncur, tanpa menghentikan luncuran list.
+                    var chipHeightPx by remember { mutableIntStateOf(0) }
+                    val chipSpace = if (chipHeightPx > 0) with(LocalDensity.current) { chipHeightPx.toDp() } else 58.dp
+                    Box(Modifier.fillMaxSize()) {
+                        LazyColumn(
+                            state = listState,
+                            flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling(),
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            contentPadding = PaddingValues(top = 0.dp, bottom = bottomSpace + 16.dp),
+                        ) {
+                            item(key = "top") { menuTop() }
+                            item(key = "chips") { Spacer(Modifier.height(chipSpace)) }
+                            when (val v = shownView) {
+                                is MenuView.Empty -> item(key = "empty") {
+                                    EmptyBox(v, Modifier.widthIn(max = 1200.dp).fillMaxWidth().padding(horizontal = 16.dp).then(fadeLayer))
+                                }
+                                is MenuView.Sections -> v.sections.forEach { section ->
+                                    sectionItems(
+                                        section, columns,
+                                        onOpen = { detailId = it }, onAdd = { handleAdd(it) },
+                                        fadeLayer = fadeLayer,
+                                        stagger = !hasSwitched,
+                                    )
+                                }
+                            }
                         }
-                        is MenuView.Sections -> v.sections.forEach { section ->
-                            sectionItems(
-                                section, columns,
-                                onOpen = { detailId = it }, onAdd = { handleAdd(it) },
-                                fadeLayer = fadeLayer,
-                                stagger = !hasSwitched,
-                            )
-                        }
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .onSizeChanged { if (it.height != chipHeightPx) chipHeightPx = it.height }
+                                .graphicsLayer {
+                                    // Baca state di fase gambar: tidak memicu recompose tiap frame gulir.
+                                    val first = listState.layoutInfo.visibleItemsInfo.firstOrNull()
+                                    translationY = if (first != null && first.index == 0) {
+                                        (first.offset + first.size).toFloat().coerceAtLeast(0f)
+                                    } else 0f
+                                },
+                        ) { chipRow() }
                     }
                 }
             }

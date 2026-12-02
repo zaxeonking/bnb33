@@ -35,17 +35,25 @@ private val BnbLightScheme = lightColorScheme(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BnbTheme(content: @Composable () -> Unit) {
-    // Skala universal: tampilan harus tampak sama di HP kecil/besar, dan di pengaturan "Ukuran font" /
-    // "Ukuran tampilan" yang diubah pengguna. Dua langkah:
-    // 1) Kepadatan (dp) dinormalkan: bila lebar layar < 360dp (HP kecil atau "Ukuran tampilan" besar),
-    //    density diturunkan sampai tata letak melihat lebar 360dp. Konfigurasi ikut disesuaikan supaya
+    // Skala universal: tampilan harus SAMA PERSIS (proporsinya) di HP kecil/besar, dan tidak terpengaruh
+    // pengaturan "Ukuran tampilan" / "Ukuran font" sistem yang berbeda di tiap HP.
+    // 1) Kepadatan (dp) dinormalkan: di HP (lebar < 600dp) density dihitung dari lebar layar sungguhan
+    //    sehingga tata letak SELALU melihat lebar 360dp (bukan hanya diturunkan saat < 360dp). Hasilnya HP
+    //    411dp / 384dp / 360dp / 320dp tampil dengan proporsi yang sama. Konfigurasi ikut disesuaikan supaya
     //    kode yang membaca screenWidthDp (kolom grid, tab bar) tetap konsisten.
-    // 2) Ukuran font sistem dibatasi 0,9x-1,15x, lalu dikali TextScale (1,25x) milik app.
+    // 2) Ukuran font sistem diabaikan (dikunci ke FixedSystemFontScale), lalu dikali TextScale (1,25x) milik app.
+    //    Teks app sudah besar; dengan ini tinggi elemen berukuran tetap (banner, kartu) tidak lagi terpotong
+    //    di HP yang ukuran fontnya dibesarkan.
+    // Tablet / layar lebar (>= 600dp) tidak dinormalkan: tata letaknya memakai kolom grid & lebar maksimal 1200dp.
     val base = LocalDensity.current
     val cfg = LocalConfiguration.current
-    val fit = (cfg.screenWidthDp / MinLayoutWidthDp).coerceIn(MinDensityFit, 1f)
+    val isPhone = cfg.screenWidthDp < PhoneMaxWidthDp
+    val fit = if (isPhone) {
+        val widthPx = cfg.screenWidthDp * base.density
+        ((widthPx / ReferenceWidthDp) / base.density).coerceIn(MinDensityFit, MaxDensityFit)
+    } else 1f
     val density = base.density * fit
-    val scaled = Density(density, (base.fontScale.coerceIn(0.9f, MaxSystemFontScale) * TextScale))
+    val scaled = Density(density, FixedSystemFontScale * TextScale)
     val fitted = if (fit == 1f) cfg else Configuration(cfg).apply {
         screenWidthDp = (cfg.screenWidthDp / fit).toInt()
         screenHeightDp = (cfg.screenHeightDp / fit).toInt()
@@ -70,9 +78,18 @@ fun BnbTheme(content: @Composable () -> Unit) {
 
 /** Pengali ukuran teks seluruh aplikasi. */
 const val TextScale = 1.25f
-private const val MaxSystemFontScale = 1.15f
-private const val MinLayoutWidthDp = 360f
-private const val MinDensityFit = 0.8f
+/** Skala font sistem yang dipakai app (1 = abaikan pengaturan "Ukuran font" HP agar tampilan seragam). */
+private const val FixedSystemFontScale = 1f
+
+/** Lebar acuan tata letak (dp) untuk semua HP. */
+private const val ReferenceWidthDp = 360f
+
+/** Layar >= ini dianggap tablet/lebar dan tidak dinormalkan. */
+private const val PhoneMaxWidthDp = 600
+
+/** Batas pengali density supaya layar yang sangat tidak lazim tidak membuat tampilan ekstrem. */
+private const val MinDensityFit = 0.75f
+private const val MaxDensityFit = 1.35f
 
 /** Indikasi sentuhan yang tidak menggambar apa pun (tanpa ripple / kotak abu-abu). */
 private object NoIndication : IndicationNodeFactory {
