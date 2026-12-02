@@ -478,50 +478,29 @@ private fun ChipRow(
     }
 
     // Pilih kategori selain "Semua Menu" (dari chip atau dari Beranda): chip "Semua Menu" mengecil jadi ikon
-    // dan chip terpilih diletakkan tepat di sampingnya. Untuk chip di ujung kanan gulir mentok lebih dulu
-    // (dibatasi Compose), jadi chip tetap tampak penuh walau tak bisa sampai ke samping ikon.
+    // dan chip terpilih selalu diletakkan tepat di sampingnya, tidak melompat ke pojok kanan. Untuk chip di
+    // ujung kanan gulir mentok lebih dulu (dibatasi Compose), jadi chip tetap tampak penuh.
     LaunchedEffect(active, rest, deltaPx) {
         if (active == MenuRules.ALL_CAT) { chipState.animateScrollToItem(0); return@LaunchedEffect }
         val idx = rest.indexOfFirst { it.id == active }
         if (idx < 0) return@LaunchedEffect
-        // Chip dari belakang: langsung ke pojok kanan baris (satu gerakan lurus, tanpa mampir ke samping ikon).
-        // Hanya bila baris memang bisa digulir sejauh itu; chip paling depan (Best Seller, Serundeng) tidak
-        // bisa, jadi tetap memakai perilaku lama: dirapatkan ke samping ikon.
-        val viewportPx = chipState.layoutInfo.viewportSize.width.toFloat()
-        if (viewportPx > 0f) {
-            fun chipPx(c: MenuChip): Float =
-                measurer.measure(c.name, style).size.width +
-                    with(density) { (28.dp + if (c.isBestSeller) 22.dp else 0.dp).toPx() }
-            val gap = with(density) { 8.dp.toPx() }
-            val startPad = with(density) { (16.dp + fullW + 8.dp).toPx() }
-            val endPad = with(density) { 16.dp.toPx() }
-            val left = startPad + rest.take(idx).sumOf { (chipPx(it) + gap).toDouble() }.toFloat()
-            val wanted = viewportPx - endPad - chipPx(rest[idx])
-            val needScroll = left - wanted
-            if (needScroll > 0f) {
-                chipState.animateScrollToItem(0, scrollOffset = needScroll.roundToInt())
-                return@LaunchedEffect
-            }
-        }
         chipState.animateScrollToItem(idx, scrollOffset = deltaPx.roundToInt())
     }
 
-    // Fade tepi: hanya muncul kalau memang ada chip yang terpotong, supaya chip yang diam tidak ikut pudar.
-    // Kiri: tumbuh pelan setelah chip mulai meluncur ke belakang chip terkunci. Kanan: ada selama masih bisa digulir.
-    val fadeLeftPx = with(density) { 20.dp.toPx() }
-    val fadeRightPx = with(density) { 24.dp.toPx() }
-    val leftStrength by remember(deltaPx, fadeLeftPx) {
+    // Fade kiri (seperti semula, 12dp): hanya muncul kalau ada chip yang menyelip ke belakang chip terkunci,
+    // jadi chip yang rapat di samping ikon tidak ikut pudar.
+    val fadeLeftPx = with(density) { 12.dp.toPx() }
+    val leftStrength by remember(fadeLeftPx, fullW, minW, density) {
         derivedStateOf {
-            if (chipState.firstVisibleItemIndex > 0) 1f
-            else ((chipState.firstVisibleItemScrollOffset - deltaPx) / fadeLeftPx).coerceIn(0f, 1f)
+            val info = chipState.layoutInfo
+            val pinned = with(density) { (16.dp + androidx.compose.ui.unit.lerp(fullW, minW, progress) + 8.dp).toPx() }
+            // Chip pertama yang belum sepenuhnya tersembunyi di belakang chip terkunci; seberapa jauh kirinya
+            // menyelip ke belakang = seberapa kuat fade. Chip yang rapat di samping ikon (tidak menyelip) = 0.
+            val first = info.visibleItemsInfo.firstOrNull { (it.offset - info.viewportStartOffset + it.size) > pinned }
+            if (first == null) 0f
+            else ((pinned - (first.offset - info.viewportStartOffset)) / fadeLeftPx).coerceIn(0f, 1f)
         }
     }
-    val rightStrength by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (chipState.canScrollForward) 1f else 0f,
-        animationSpec = androidx.compose.animation.core.tween(160),
-        label = "chipFadeRight",
-    )
-
     Box(Modifier.fillMaxWidth().background(BnbColors.Cream), contentAlignment = Alignment.TopCenter) {
         Box(Modifier.widthIn(max = 1200.dp).fillMaxWidth()) {
             LazyRow(
@@ -532,39 +511,18 @@ private fun ChipRow(
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()
-                        // Tepi kiri: chip yang meluncur ke belakang chip terkunci memudar halus (kurva lembut),
-                        // dan baru muncul setelah benar-benar ada chip yang tertutup.
+                        // Chip yang meluncur ke belakang chip terkunci memudar halus, bukan terpotong tajam.
                         if (all != null && leftStrength > 0.01f) {
                             val pinned = (16.dp + androidx.compose.ui.unit.lerp(fullW, minW, progress) + 8.dp).toPx()
                             val end = pinned + fadeLeftPx * leftStrength
-                            val p = pinned / end
                             drawRect(
                                 brush = Brush.horizontalGradient(
                                     0f to Color.Transparent,
-                                    p to Color.Transparent,
-                                    (p + (1f - p) * 0.35f) to Color.Black.copy(alpha = 0.2f),
-                                    (p + (1f - p) * 0.70f) to Color.Black.copy(alpha = 0.65f),
+                                    (pinned / end) to Color.Transparent,
                                     1f to Color.Black,
                                     startX = 0f, endX = end,
                                 ),
                                 size = androidx.compose.ui.geometry.Size(end, size.height),
-                                blendMode = BlendMode.DstIn,
-                            )
-                        }
-                        // Tepi kanan: penanda masih ada chip lain di sebelah kanan, simetris dengan kiri.
-                        if (rightStrength > 0.01f) {
-                            val w = fadeRightPx * rightStrength
-                            val x0 = size.width - w
-                            drawRect(
-                                brush = Brush.horizontalGradient(
-                                    0f to Color.Black,
-                                    0.30f to Color.Black.copy(alpha = 0.65f),
-                                    0.65f to Color.Black.copy(alpha = 0.2f),
-                                    1f to Color.Transparent,
-                                    startX = x0, endX = size.width,
-                                ),
-                                topLeft = androidx.compose.ui.geometry.Offset(x0, 0f),
-                                size = androidx.compose.ui.geometry.Size(w, size.height),
                                 blendMode = BlendMode.DstIn,
                             )
                         }

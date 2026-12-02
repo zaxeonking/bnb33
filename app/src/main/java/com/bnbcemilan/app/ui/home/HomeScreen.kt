@@ -454,7 +454,12 @@ private fun HomeSection(
     onAdd: (String) -> Unit,
 ) {
     // Tinggi kartu = isi persis: judul 2 baris + deskripsi 2 baris + baris harga + meta (sp ikut ukuran font HP).
-    val cardHeight = 75.dp + with(androidx.compose.ui.platform.LocalDensity.current) { 94.sp.toDp() }
+    // Tiap baris teks dikonversi sendiri-sendiri: di HP dengan ukuran font besar, sp->dp tidak linear
+    // (Android 14+), jadi 94.sp.toDp() lebih kecil dari jumlah barisnya dan kartu jadi kurang tinggi,
+    // akibatnya teks paling bawah ("terjual") terpotong.
+    val cardHeight = 76.dp + with(androidx.compose.ui.platform.LocalDensity.current) {
+        20.sp.toDp() * 2 + 18.sp.toDp() * 2 + 18.sp.toDp()
+    }
     val cardWidth = homeCardWidth()
     // Badge Best Seller menjorok ke atas kartu: beri jarak ekstra di bawah judul section supaya tidak menabrak.
     val hasBadge = section.products.take(maxItems).any { (it.bestSeller ?: 0) > 0 }
