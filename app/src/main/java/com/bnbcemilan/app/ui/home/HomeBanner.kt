@@ -112,7 +112,14 @@ fun HomeBanner(onOrder: () -> Unit, modifier: Modifier = Modifier, scrollY: () -
     }
 
     val shape = RoundedCornerShape(24.dp)
-    Box(modifier.fillMaxWidth().height(208.dp).clip(shape)) {
+    // Tinggi banner = isi persis (tiap teks dikonversi sp->dp sendiri), minimal 208dp. Tinggi tetap 208dp
+    // memotong tombol "Pesan Sekarang" saat font HP besar.
+    val bannerHeight = with(androidx.compose.ui.platform.LocalDensity.current) {
+        val content = 28.dp + 18.dp + 4.dp + 20.dp +
+            15.sp.toDp() + 22.sp.toDp() * 2 + 16.sp.toDp() * 2 + 18.sp.toDp() + 6.dp
+        if (content > 208.dp) content else 208.dp
+    }
+    Box(modifier.fillMaxWidth().height(bannerHeight).clip(shape)) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             // Selisih posisi halaman terhadap tengah (-1..1): dipakai untuk paralaks antar-lapisan saat digeser.
             val offset = (pager.currentPage - page) + pager.currentPageOffsetFraction
