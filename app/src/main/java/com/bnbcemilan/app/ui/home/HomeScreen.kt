@@ -423,13 +423,9 @@ private const val ROW_IDLE_RESET_MS = 5_000L
 /** Best Seller belum ada isinya: judul tetap tampil + kotak penjelasan, sama dengan tab Menu. */
 @Composable
 private fun HomeBestSellerEmpty(section: MenuSection) {
-    // Tinggi kartu = isi persis: judul 2 baris + deskripsi 2 baris + baris harga + meta (sp ikut ukuran font HP).
-    val cardHeight = 75.dp + with(androidx.compose.ui.platform.LocalDensity.current) { 94.sp.toDp() }
-    // Badge Best Seller menjorok ke atas kartu: beri jarak ekstra di bawah judul section supaya tidak menabrak.
-    val hasBadge = section.products.take(maxItems).any { (it.bestSeller ?: 0) > 0 }
     Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
         Row(
-            Modifier.padding(horizontal = 16.dp).padding(bottom = if (hasBadge) 26.dp else 12.dp).semantics { heading() },
+            Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp).semantics { heading() },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -449,9 +445,13 @@ private fun HomeSection(
     onOpenProduct: (String) -> Unit,
     onAdd: (String) -> Unit,
 ) {
+    // Tinggi kartu = isi persis: judul 2 baris + deskripsi 2 baris + baris harga + meta (sp ikut ukuran font HP).
+    val cardHeight = 75.dp + with(androidx.compose.ui.platform.LocalDensity.current) { 94.sp.toDp() }
+    // Badge Best Seller menjorok ke atas kartu: beri jarak ekstra di bawah judul section supaya tidak menabrak.
+    val hasBadge = section.products.take(maxItems).any { (it.bestSeller ?: 0) > 0 }
     Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
         Row(
-            Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp).semantics { heading() },
+            Modifier.padding(horizontal = 16.dp).padding(bottom = if (hasBadge) 26.dp else 12.dp).semantics { heading() },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {

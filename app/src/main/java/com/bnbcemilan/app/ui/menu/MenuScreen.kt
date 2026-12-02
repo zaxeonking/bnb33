@@ -519,7 +519,7 @@ private fun ChipRow(
                         // Chip yang meluncur ke belakang chip terkunci memudar halus, bukan terpotong tajam.
                         if (all != null) {
                             val pinned = (16.dp + androidx.compose.ui.unit.lerp(fullW, minW, progress) + 8.dp).toPx()
-                            val soft = 28.dp.toPx()
+                            val soft = 12.dp.toPx()
                             val end = pinned + soft
                             drawRect(
                                 brush = Brush.horizontalGradient(
