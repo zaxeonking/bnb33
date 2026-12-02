@@ -119,7 +119,7 @@ fun ProductCard(
             .pressScale(0.97f)
             .then(if (compact) Modifier.bottomSoftShadow(CardShape) else Modifier.shadow(2.dp, CardShape, clip = false))
             .background(BnbColors.White, CardShape)
-            .border(1.dp, BnbColors.Line.copy(alpha = 0.6f), CardShape)
+            .borderBehindContent(1.dp, BnbColors.Line.copy(alpha = 0.6f), 18.dp)
             .clickable(onClick = onOpen, role = Role.Button),
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -345,4 +345,21 @@ internal fun Modifier.bottomSoftShadow(shape: RoundedCornerShape, color: Color =
                 cornerRadius = corner,
             )
         }
+    }
+
+/**
+ * Garis tepi yang digambar DI BELAKANG isi. `Modifier.border` menggambar setelah anak-anaknya, sehingga
+ * badge Best Seller yang menjorok ke tepi atas kartu tertimpa garisnya (tampak seperti dicoret).
+ */
+internal fun Modifier.borderBehindContent(width: androidx.compose.ui.unit.Dp, color: Color, corner: androidx.compose.ui.unit.Dp): Modifier =
+    drawBehind {
+        val w = width.toPx()
+        val r = corner.toPx() - w / 2f
+        drawRoundRect(
+            color = color,
+            topLeft = androidx.compose.ui.geometry.Offset(w / 2f, w / 2f),
+            size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(r),
+            style = Stroke(width = w),
+        )
     }
