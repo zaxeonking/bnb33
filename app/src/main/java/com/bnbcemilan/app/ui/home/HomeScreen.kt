@@ -222,7 +222,15 @@ fun HomeScreen(
 // ------------------------------------------------------------------ Menu di beranda
 
 private const val HOME_MAX_ITEMS = 4
-private val HomeCardWidth = 168.dp
+
+/** Lebar kartu Beranda = lebar kartu grid di tab Menu (kolom & jarak sama), supaya keduanya identik. */
+@Composable
+private fun homeCardWidth(): androidx.compose.ui.unit.Dp {
+    val screen = LocalConfiguration.current.screenWidthDp.dp
+    val content = if (screen > 1200.dp) 1200.dp else screen
+    val columns = com.bnbcemilan.app.ui.menu.gridColumns(content)
+    return (content - 32.dp - 12.dp * (columns - 1)) / columns
+}
 // Dipakai skeleton saja; tinggi kartu asli dihitung dari isi (lihat HomeSection) supaya tidak ada ruang kosong.
 private val HomeCardHeight = 172.dp
 
@@ -295,7 +303,7 @@ private fun HomeMenu(
                     onRetry = onRetry,
                     retrying = state.refreshing,
                 )
-                c.phase == HomePhase.LOADING -> HomeSectionsSkeleton(HomeCardWidth, HomeCardHeight)
+                c.phase == HomePhase.LOADING -> HomeSectionsSkeleton(homeCardWidth(), HomeCardHeight)
                 v is MenuView.Empty -> Column(
                     Modifier.fillMaxWidth().padding(32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -447,6 +455,7 @@ private fun HomeSection(
 ) {
     // Tinggi kartu = isi persis: judul 2 baris + deskripsi 2 baris + baris harga + meta (sp ikut ukuran font HP).
     val cardHeight = 75.dp + with(androidx.compose.ui.platform.LocalDensity.current) { 94.sp.toDp() }
+    val cardWidth = homeCardWidth()
     // Badge Best Seller menjorok ke atas kartu: beri jarak ekstra di bawah judul section supaya tidak menabrak.
     val hasBadge = section.products.take(maxItems).any { (it.bestSeller ?: 0) > 0 }
     Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
@@ -498,7 +507,7 @@ private fun HomeSection(
                     product = p,
                     onOpen = { onOpenProduct(p.id) },
                     onAdd = { onAdd(p.id) },
-                    modifier = Modifier.width(HomeCardWidth).height(cardHeight).staggerIn(i),
+                    modifier = Modifier.width(cardWidth).height(cardHeight).staggerIn(i),
                     compact = true,
                 )
             }

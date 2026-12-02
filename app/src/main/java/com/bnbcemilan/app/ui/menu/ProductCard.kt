@@ -269,12 +269,13 @@ private fun MetaRow(p: Product, onOpen: () -> Unit, compact: Boolean) {
         ),
         fontSize = fontSize, lineHeight = 18.sp, color = BnbColors.Muted,
         // Selalu satu baris: bila tak muat (kartu sempit / font HP besar), huruf dikecilkan bertahap
-        // sampai muat; batas bawah 9 sp, lewat dari itu dipotong dengan "...".
+        // sampai muat; batas bawah 9 sp, lewat dari itu dipotong dengan "...". Hanya lebar yang dihitung:
+        // kalau tinggi kartu pas-pasan, overflow vertikal tidak boleh ikut mengecilkan huruf.
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,
         onTextLayout = { layout ->
-            if (layout.hasVisualOverflow && fontSize.value > 9f) fontSize = (fontSize.value * 0.92f).coerceAtLeast(9f).sp
+            if (layout.didOverflowWidth && fontSize.value > 9f) fontSize = (fontSize.value * 0.92f).coerceAtLeast(9f).sp
         },
         modifier = Modifier
             .padding(top = if (compact) 2.dp else 6.dp)
