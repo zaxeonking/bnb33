@@ -4,9 +4,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -15,8 +17,10 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
 /**
- * Teks satu baris yang MENGECIL sendiri (per 0,5sp, sampai [minSize]) bila tidak muat di lebarnya,
- * supaya tidak terpotong di HP yang lebarnya sempit. Bila masih tak muat di ukuran terkecil, dipotong dengan "...".
+ * Teks satu baris yang MENGECIL sendiri (x0,92 tiap langkah, sampai [minSize]) bila tidak muat di lebarnya,
+ * supaya tidak terpotong di HP yang lebarnya sempit. Selama mengecil dipakai overflow Clip (dengan Ellipsis,
+ * didOverflowWidth tidak terdeteksi), dan teks baru digambar setelah ukurannya pas supaya tidak berkedip.
+ * Bila di ukuran terkecil masih tak muat, dipotong dengan "...".
  */
 @Composable
 fun FitText(
@@ -29,16 +33,20 @@ fun FitText(
     minSize: TextUnit = 11.sp,
 ) {
     var size by remember(text, fontSize) { mutableFloatStateOf(fontSize.value) }
+    var ready by remember(text, fontSize) { mutableStateOf(false) }
     Text(
         text,
-        modifier = modifier,
+        modifier = modifier.drawWithContent { if (ready) drawContent() },
         color = color,
         fontSize = size.sp,
         fontWeight = fontWeight,
         textDecoration = textDecoration,
         maxLines = 1,
         softWrap = false,
-        overflow = TextOverflow.Ellipsis,
-        onTextLayout = { if (it.didOverflowWidth && size > minSize.value) size = (size - 0.5f).coerceAtLeast(minSize.value) },
+        overflow = if (size <= minSize.value) TextOverflow.Ellipsis else TextOverflow.Clip,
+        onTextLayout = { r ->
+            if (r.didOverflowWidth && size > minSize.value) size = (size * 0.92f).coerceAtLeast(minSize.value)
+            else ready = true
+        },
     )
 }

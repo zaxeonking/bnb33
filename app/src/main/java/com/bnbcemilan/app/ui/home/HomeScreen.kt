@@ -22,6 +22,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
@@ -458,13 +460,6 @@ private fun HomeSection(
     onOpenProduct: (String) -> Unit,
     onAdd: (String) -> Unit,
 ) {
-    // Tinggi kartu = isi persis: judul 2 baris + deskripsi 2 baris + baris harga + meta (sp ikut ukuran font HP).
-    // Tiap baris teks dikonversi sendiri-sendiri: di HP dengan ukuran font besar, sp->dp tidak linear
-    // (Android 14+), jadi 94.sp.toDp() lebih kecil dari jumlah barisnya dan kartu jadi kurang tinggi,
-    // akibatnya teks paling bawah ("terjual") terpotong.
-    val cardHeight = 76.dp + with(androidx.compose.ui.platform.LocalDensity.current) {
-        20.sp.toDp() * 2 + 18.sp.toDp() * 2 + 18.sp.toDp()
-    }
     val cardWidth = homeCardWidth()
     // Badge Best Seller menjorok ke atas kartu: beri jarak ekstra di bawah judul section supaya tidak menabrak.
     val hasBadge = section.products.take(maxItems).any { (it.bestSeller ?: 0) > 0 }
@@ -483,56 +478,57 @@ private fun HomeSection(
             Text(section.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = BnbColors.Dark)
         }
         // Baris menu yang digeser kembali ke awal bila 5 detik tak disentuh; ganti tab = langsung ke awal.
-        val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
-        // Dulu: LaunchedEffect berkunci isScrollInProgress, padahal animasi balik ke awal itu sendiri membuat
-        // isScrollInProgress = true -> efek dimulai ulang -> animasinya terbatalkan (cuma bergeser sedikit).
-        // Sekarang: pantau lewat snapshotFlow dan abaikan perubahan selama animasi otomatis berjalan.
-        LaunchedEffect(rowState) {
+        val rowScroll = androidx.compose.foundation.rememberScrollState()
+        // Pantau lewat snapshotFlow dan abaikan perubahan selama animasi otomatis berjalan (animasinya sendiri
+        // membuat isScrollInProgress = true; kalau dipantau langsung, efeknya akan membatalkan animasi).
+        LaunchedEffect(rowScroll) {
             var autoResetting = false
-            androidx.compose.runtime.snapshotFlow {
-                rowState.isScrollInProgress to (rowState.firstVisibleItemIndex > 0 || rowState.firstVisibleItemScrollOffset > 0)
-            }
+            androidx.compose.runtime.snapshotFlow { rowScroll.isScrollInProgress to (rowScroll.value > 0) }
                 .filter { !autoResetting }
                 .collectLatest { (scrolling, away) ->
                     if (!scrolling && away) {
                         kotlinx.coroutines.delay(ROW_IDLE_RESET_MS)
                         autoResetting = true
                         try {
-                            rowState.animateScrollToItem(0)
+                            rowScroll.animateScrollTo(0)
                         } finally {
                             autoResetting = false
                         }
                     }
                 }
         }
-        com.bnbcemilan.app.ui.components.ResetOnTabLeave { rowState.scrollToItem(0) }
-        LazyRow(
-            state = rowState,
-            flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling(),
-            contentPadding = PaddingValues(horizontal = 16.dp),
+        com.bnbcemilan.app.ui.components.ResetOnTabLeave { rowScroll.scrollTo(0) }
+        // Tinggi baris = kartu tertinggi (dihitung dari isi, seperti baris grid di tab Menu), bukan perkiraan:
+        // tidak ada lagi baris rating/terjual yang terpotong di HP dengan ukuran teks berbeda.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rowScroll, flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling())
+                .padding(horizontal = 16.dp)
+                .height(androidx.compose.foundation.layout.IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            itemsIndexed(section.products.take(maxItems), key = { _, p -> p.id }) { i, p ->
-                ProductCard(
-                    product = p,
-                    onOpen = { onOpenProduct(p.id) },
-                    onAdd = { onAdd(p.id) },
-                    modifier = Modifier.width(cardWidth).height(cardHeight).staggerIn(i),
-                    compact = true,
-                )
+            section.products.take(maxItems).forEachIndexed { i, p ->
+                androidx.compose.runtime.key(p.id) {
+                    ProductCard(
+                        product = p,
+                        onOpen = { onOpenProduct(p.id) },
+                        onAdd = { onAdd(p.id) },
+                        modifier = Modifier.width(cardWidth).fillMaxHeight().staggerIn(i),
+                        compact = true,
+                    )
+                }
             }
-            item(key = "more:${section.id}") {
-                Box(Modifier.height(cardHeight).padding(end = 4.dp), contentAlignment = Alignment.Center) {
-                    Box(
-                        Modifier
-                            .size(48.dp)
-                            .background(BnbColors.Orange, CircleShape)
-                            .clickable(role = Role.Button, onClick = onOpenMenu)
-                            .semantics { contentDescription = "Lihat semua ${section.title}" },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(BnbIcons.Chevron, contentDescription = null, tint = BnbColors.White, modifier = Modifier.size(22.dp))
-                    }
+            Box(Modifier.fillMaxHeight().padding(end = 4.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .background(BnbColors.Orange, CircleShape)
+                        .clickable(role = Role.Button, onClick = onOpenMenu)
+                        .semantics { contentDescription = "Lihat semua ${section.title}" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(BnbIcons.Chevron, contentDescription = null, tint = BnbColors.White, modifier = Modifier.size(22.dp))
                 }
             }
         }

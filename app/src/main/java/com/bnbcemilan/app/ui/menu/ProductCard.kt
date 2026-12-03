@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -260,6 +261,7 @@ private fun MetaRow(p: Product, onOpen: () -> Unit, compact: Boolean) {
     }
     val baseSize = if (compact) 13.sp else 13.5.sp
     var fontSize by remember(text, baseSize) { mutableStateOf(baseSize) }
+    var metaReady by remember(text, baseSize) { mutableStateOf(false) }
     Text(
         text,
         inlineContent = mapOf(
@@ -273,11 +275,15 @@ private fun MetaRow(p: Product, onOpen: () -> Unit, compact: Boolean) {
         // kalau tinggi kartu pas-pasan, overflow vertikal tidak boleh ikut mengecilkan huruf.
         maxLines = 1,
         softWrap = false,
-        overflow = TextOverflow.Ellipsis,
+        // Clip selama mengecil (dengan Ellipsis, didOverflowWidth tidak terdeteksi sehingga huruf tak pernah mengecil);
+        // baru Ellipsis di ukuran terkecil. Teks digambar setelah ukurannya pas supaya tidak berkedip.
+        overflow = if (fontSize.value <= 9f) TextOverflow.Ellipsis else TextOverflow.Clip,
         onTextLayout = { layout ->
             if (layout.didOverflowWidth && fontSize.value > 9f) fontSize = (fontSize.value * 0.92f).coerceAtLeast(9f).sp
+            else metaReady = true
         },
         modifier = Modifier
+            .drawWithContent { if (metaReady) drawContent() }
             .padding(top = if (compact) 2.dp else 6.dp)
             .clickable(onClick = onOpen)
             .semantics { contentDescription = label },

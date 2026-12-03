@@ -74,7 +74,15 @@ class PushRegistrar(
             throw e
         } catch (e: Exception) {
             // Gagal (offline dll): tanda tidak disimpan, dicoba lagi pada sinkron berikutnya.
-            PushDiag.put(context, PushDiag.SUBSCRIBE, "GAGAL: ${e.javaClass.simpleName}: ${e.message}")
+            val msg = e.message.orEmpty()
+            val hint = when {
+                "404" in msg -> " -> /api/push-subscribe tidak ada di server (zip web belum di-deploy ke Vercel yang dipakai app)"
+                "405" in msg -> " -> server menolak metode POST (versi endpoint tidak cocok)"
+                "401" in msg || "403" in msg -> " -> server menolak izin akses"
+                Regex("\\b5\\d\\d\\b").containsMatchIn(msg) -> " -> error di server (cek Vercel Logs /api/push-subscribe)"
+                else -> ""
+            }
+            PushDiag.put(context, PushDiag.SUBSCRIBE, "GAGAL: $msg$hint")
         }
     }
 

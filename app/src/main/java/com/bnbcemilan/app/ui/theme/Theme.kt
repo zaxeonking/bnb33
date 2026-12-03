@@ -41,7 +41,7 @@ fun BnbTheme(content: @Composable () -> Unit) {
     //    sehingga tata letak SELALU melihat lebar 360dp (bukan hanya diturunkan saat < 360dp). Hasilnya HP
     //    411dp / 384dp / 360dp / 320dp tampil dengan proporsi yang sama. Konfigurasi ikut disesuaikan supaya
     //    kode yang membaca screenWidthDp (kolom grid, tab bar) tetap konsisten.
-    // 2) Ukuran font sistem diabaikan (dikunci ke FixedSystemFontScale), lalu dikali TextScale (1,25x) milik app.
+    // 2) Ukuran font sistem diabaikan (dikunci ke FixedSystemFontScale), lalu dikali TextScale (1,125x) milik app.
     //    Teks app sudah besar; dengan ini tinggi elemen berukuran tetap (banner, kartu) tidak lagi terpotong
     //    di HP yang ukuran fontnya dibesarkan.
     // Tablet / layar lebar (>= 600dp) tidak dinormalkan: tata letaknya memakai kolom grid & lebar maksimal 1200dp.
@@ -77,7 +77,7 @@ fun BnbTheme(content: @Composable () -> Unit) {
 }
 
 /** Pengali ukuran teks seluruh aplikasi. */
-const val TextScale = 1.25f
+const val TextScale = 1.125f
 /** Skala font sistem yang dipakai app (1 = abaikan pengaturan "Ukuran font" HP agar tampilan seragam). */
 private const val FixedSystemFontScale = 1f
 
