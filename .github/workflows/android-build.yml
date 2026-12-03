@@ -77,12 +77,23 @@ jobs:
 
       - name: Cek konfigurasi FCM
         run: |
-          if [ -n "$FIREBASE_API_KEY" ] && [ -n "$FIREBASE_APP_ID" ] && [ -n "$FIREBASE_PROJECT_ID" ] && [ -n "$FIREBASE_SENDER_ID" ]; then
-            echo "FCM aktif (4 secret FIREBASE_* terisi)."
+          clean() { printf '%s' "$1" | tr -d '"' | tr -d '[:space:]'; }
+          KEY=$(clean "$FIREBASE_API_KEY"); APPID=$(clean "$FIREBASE_APP_ID")
+          PROJ=$(clean "$FIREBASE_PROJECT_ID"); SENDER=$(clean "$FIREBASE_SENDER_ID")
+          PROBLEMS=""
+          if [ -z "$KEY" ]; then PROBLEMS="$PROBLEMS FIREBASE_API_KEY kosong;";
+          elif ! [[ "$KEY" =~ ^A[A-Za-z0-9_-]{38}$ ]]; then PROBLEMS="$PROBLEMS FIREBASE_API_KEY bukan API key valid (${#KEY} karakter, awalan ${KEY:0:4}; seharusnya 39 karakter berawalan AIza = 'current_key' di google-services.json);"; fi
+          if [ -z "$APPID" ]; then PROBLEMS="$PROBLEMS FIREBASE_APP_ID kosong;";
+          elif ! [[ "$APPID" =~ ^1:[0-9]+:android:[0-9a-fA-F]+$ ]]; then PROBLEMS="$PROBLEMS FIREBASE_APP_ID formatnya salah (harus 1:angka:android:hex = 'mobilesdk_app_id');"; fi
+          if [ -z "$PROJ" ]; then PROBLEMS="$PROBLEMS FIREBASE_PROJECT_ID kosong;"; fi
+          if [ -z "$SENDER" ]; then PROBLEMS="$PROBLEMS FIREBASE_SENDER_ID kosong;";
+          elif ! [[ "$SENDER" =~ ^[0-9]+$ ]]; then PROBLEMS="$PROBLEMS FIREBASE_SENDER_ID harus angka saja ('project_number');"; fi
+          if [ -z "$PROBLEMS" ]; then
+            echo "FCM aktif (4 secret FIREBASE_* terisi dan formatnya benar)."
             echo "FCM: aktif" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "::warning::Secret FIREBASE_* belum lengkap - FCM nonaktif (notifikasi latar hanya lewat WorkManager)."
-            echo "FCM: NONAKTIF (secret FIREBASE_* belum lengkap)" >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::FCM TIDAK akan jalan:$PROBLEMS"
+            echo "FCM: BERMASALAH -$PROBLEMS" >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Build release APK (bertanda tangan) + tes unit

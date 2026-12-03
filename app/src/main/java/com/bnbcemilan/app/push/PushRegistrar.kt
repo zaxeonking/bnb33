@@ -25,7 +25,7 @@ class PushRegistrar(
     /** Panggil di Application.onCreate, sebelum komponen FCM apa pun menerima pesan. */
     fun initFirebase() {
         if (!PushConfig.enabled) {
-            PushDiag.put(context, PushDiag.INIT, "NONAKTIF: secret FIREBASE_* kosong di build ini")
+            PushDiag.put(context, PushDiag.INIT, "NONAKTIF: " + PushConfig.problems().joinToString("; "))
             return
         }
         try {

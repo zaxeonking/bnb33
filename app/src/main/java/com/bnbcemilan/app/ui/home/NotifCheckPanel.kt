@@ -42,7 +42,8 @@ private fun diagRows(c: Context): List<Pair<String, String>> {
         "tidak diketahui"
     }
     return listOf(
-        "Firebase di build ini" to if (PushConfig.enabled) "Aktif" else "NONAKTIF (secret FIREBASE_* kosong)",
+        "Firebase di build ini" to if (PushConfig.enabled) "Aktif" else "NONAKTIF",
+        "Format kunci Firebase" to PushConfig.problems().let { if (it.isEmpty()) "OK" else it.joinToString("\n") },
         "Inisialisasi Firebase" to (PushDiag.display(c, PushDiag.INIT) ?: "belum tercatat"),
         "Token FCM" to (PushDiag.display(c, PushDiag.TOKEN) ?: "belum tercatat"),
         "Pendaftaran ke server" to (PushDiag.display(c, PushDiag.SUBSCRIBE) ?: "belum tercatat"),
