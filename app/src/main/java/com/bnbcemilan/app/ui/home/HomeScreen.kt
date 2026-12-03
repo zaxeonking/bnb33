@@ -370,9 +370,8 @@ private fun HomeChips(
             icon = BnbIcons.Menu,
             inactiveIconTint = BnbColors.OliveDeep,
             onClick = { onSelect(MenuRules.ALL_CAT) },
-            // Dengan Best Seller: "Semua" secukupnya, Best Seller mengisi sisanya (teksnya lebih panjang,
-            // jadi tidak terpotong). Sendirian: mengisi lebar.
-            modifier = if (bestSellerReady) Modifier else Modifier.weight(1f),
+            // Lebar sama rata dengan Best Seller (FitText mengecilkan teks bila sempit). Sendirian: mengisi lebar.
+            modifier = Modifier.weight(1f),
         )
         if (bestSellerReady) {
             HomeChip(

@@ -136,7 +136,6 @@ private val HubItems = listOf(
     HubItem(HomePanel.CARA, "Cara Pesan", "4 langkah mudah", BnbIcons.Phone, BnbColors.Orange),
     HubItem(HomePanel.SOSIAL, "Sosial Media", "Instagram & TikTok", BnbIcons.Globe, BnbColors.Brown),
     HubItem(HomePanel.TIM, "Tim Pengembang", "Anra & Aziz", BnbIcons.Code, BnbColors.Dark),
-    HubItem(HomePanel.NOTIF, "Cek Notifikasi", "Status & pengaturan notifikasi", BnbIcons.Bell, BnbColors.Orange),
     HubItem(HomePanel.KEBIJAKAN, "Kebijakan & Privasi", "Data yang kami pakai", BnbIcons.Lock, BnbColors.OliveDeep),
 )
 

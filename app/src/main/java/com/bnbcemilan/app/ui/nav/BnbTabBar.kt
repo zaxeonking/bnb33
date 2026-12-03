@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -464,8 +465,10 @@ private fun TabItem(
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.03.em,
             maxLines = 1,
+            softWrap = false,
             textAlign = TextAlign.Center,
             modifier = Modifier
+                .wrapContentWidth(unbounded = true)
                 .offset(y = 14.dp)
                 .graphicsLayer { alpha = (proximity * (1f - raise)).coerceIn(0f, 1f) },
         )
@@ -614,7 +617,8 @@ private fun CenterTabItem(
             fontWeight = if (hl > 0.5f) FontWeight.ExtraBold else FontWeight.Bold,
             letterSpacing = 0.03.em,
             maxLines = 1,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp),
+            softWrap = false,   // jangan pecah "KERANJANG" jadi "KERANJAN" + "G" bila slot sempit
+            modifier = Modifier.align(Alignment.BottomCenter).wrapContentWidth(unbounded = true).padding(bottom = 7.dp),
         )
     }
 }
