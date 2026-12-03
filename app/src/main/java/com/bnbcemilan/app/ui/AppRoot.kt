@@ -389,7 +389,7 @@ fun AppRoot(container: AppContainer) {
                     .background(BnbColors.Cream)
                     .statusBarsPadding(),
             ) {
-                (infoPanel ?: lastInfo)?.let { InfoPageScreen(panel = it, onBack = { infoPanelName = null }) }
+                (infoPanel ?: lastInfo)?.let { InfoPageScreen(panel = it, onBack = { infoPanelName = null }, onResyncPush = { container.pushRegistrar.sync(force = true) }) }
             }
         }
 

@@ -156,12 +156,12 @@ fun ProductCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(
+                    // Harga mengecil sendiri bila tidak muat di samping tombol + (tidak lagi terpotong "Rp10.00").
+                    com.bnbcemilan.app.ui.components.FitText(
                         Money.formatRp(product.price),
                         fontSize = if (compact) 16.sp else 17.sp, fontWeight = FontWeight.Bold, color = BnbColors.Olive,
                         textDecoration = if (sold) TextDecoration.LineThrough else null,
                         modifier = Modifier.weight(1f).alpha(dim),
-                        maxLines = 1,
                     )
                     if (!sold) AddButton(name = product.name, compact = compact, added = justAdded, onClick = onAdd)
                 }

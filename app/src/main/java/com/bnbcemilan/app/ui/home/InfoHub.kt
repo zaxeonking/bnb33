@@ -114,7 +114,7 @@ import com.bnbcemilan.app.ui.menu.addedToast
 import kotlinx.coroutines.launch
 
 /** Empat panel info (satu tampil sekali waktu). Nama dipakai untuk menyimpan state. */
-enum class HomePanel { KONTAK, CARA, SOSIAL, TIM, KEBIJAKAN }
+enum class HomePanel { KONTAK, CARA, SOSIAL, TIM, NOTIF, KEBIJAKAN }
 
 private const val ADMIN_EMAIL = "anrasyauqiybahij@gmail.com"
 private const val ADMIN_NAME = "Anra Syauqiy Bahij"
@@ -136,6 +136,7 @@ private val HubItems = listOf(
     HubItem(HomePanel.CARA, "Cara Pesan", "4 langkah mudah", BnbIcons.Phone, BnbColors.Orange),
     HubItem(HomePanel.SOSIAL, "Sosial Media", "Instagram & TikTok", BnbIcons.Globe, BnbColors.Brown),
     HubItem(HomePanel.TIM, "Tim Pengembang", "Anra & Aziz", BnbIcons.Code, BnbColors.Dark),
+    HubItem(HomePanel.NOTIF, "Cek Notifikasi", "Status & pengaturan notifikasi", BnbIcons.Bell, BnbColors.Orange),
     HubItem(HomePanel.KEBIJAKAN, "Kebijakan & Privasi", "Data yang kami pakai", BnbIcons.Lock, BnbColors.OliveDeep),
 )
 
@@ -230,7 +231,7 @@ fun HowPanel() {
 }
 
 @Composable
-private fun CardColumn(content: @Composable () -> Unit) {
+internal fun CardColumn(content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     Column(
         Modifier
@@ -245,7 +246,7 @@ private fun CardColumn(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ContactLink(
+internal fun ContactLink(
     title: String,
     subtitle: String,
     icon: ImageVector,
@@ -277,7 +278,7 @@ private fun ContactLink(
     }
 }
 
-private fun solid(c: Color) = Brush.linearGradient(listOf(c, c))
+internal fun solid(c: Color) = Brush.linearGradient(listOf(c, c))
 
 @Composable
 fun ContactPanel() {
@@ -407,6 +408,7 @@ fun HomePanel.pageTitle(): String = when (this) {
     HomePanel.CARA -> "Cara Pesan"
     HomePanel.SOSIAL -> "Sosial Media"
     HomePanel.TIM -> "Tim Pengembang"
+    HomePanel.NOTIF -> "Cek Notifikasi"
     HomePanel.KEBIJAKAN -> "Kebijakan & Privasi"
 }
 
@@ -415,7 +417,12 @@ fun HomePanel.pageTitle(): String = when (this) {
  * judul di tengah, tombol kembali di kiri. Dipanggil dari AppRoot.
  */
 @Composable
-fun InfoPageScreen(panel: HomePanel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun InfoPageScreen(
+    panel: HomePanel,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    onResyncPush: (suspend () -> Unit)? = null,
+) {
     Column(modifier.fillMaxSize().background(BnbColors.Cream), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.wrapWidth(520.dp).height(56.dp)) {
@@ -450,6 +457,7 @@ fun InfoPageScreen(panel: HomePanel, onBack: () -> Unit, modifier: Modifier = Mo
                 HomePanel.CARA -> HowPanel()
                 HomePanel.SOSIAL -> SocialPanel()
                 HomePanel.TIM -> com.bnbcemilan.app.ui.tabs.DeveloperCard(Modifier.wrapWidth(520.dp).padding(top = 14.dp))
+                HomePanel.NOTIF -> NotifCheckPanel(onResyncPush)
                 HomePanel.KEBIJAKAN -> PrivacyPanel()
             }
         }

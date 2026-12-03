@@ -368,7 +368,9 @@ private fun HomeChips(
             icon = BnbIcons.Menu,
             inactiveIconTint = BnbColors.OliveDeep,
             onClick = { onSelect(MenuRules.ALL_CAT) },
-            modifier = Modifier.weight(1f),
+            // Dengan Best Seller: "Semua" secukupnya, Best Seller mengisi sisanya (teksnya lebih panjang,
+            // jadi tidak terpotong). Sendirian: mengisi lebar.
+            modifier = if (bestSellerReady) Modifier else Modifier.weight(1f),
         )
         if (bestSellerReady) {
             HomeChip(
@@ -417,12 +419,15 @@ private fun HomeChip(
             .border(1.5.dp, line, shape)
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics { selected = active }
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
     ) {
         Icon(icon, contentDescription = null, tint = androidx.compose.animation.animateColorAsState(if (active) BnbColors.White else inactiveIconTint, androidx.compose.animation.core.tween(220), label = "chipIcon").value, modifier = Modifier.size(16.dp))
-        Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        com.bnbcemilan.app.ui.components.FitText(
+            label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f, fill = false),
+        )
     }
 }
 

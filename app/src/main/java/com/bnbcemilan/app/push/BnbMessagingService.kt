@@ -14,12 +14,20 @@ import kotlinx.coroutines.runBlocking
 class BnbMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
+        PushDiag.put(this, PushDiag.TOKEN, "token baru dari FCM (${token.take(10)}...)")
+        PushDiag.put(this, PushDiag.TOKEN_FULL, token)
         val container = (application as BnbApp).container
         container.appScope.launch { container.pushRegistrar.sync(force = true) }
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
-        val payload = PushPayload.parse(message.data) ?: return
+        val payload = PushPayload.parse(message.data)
+        PushDiag.put(
+            this, PushDiag.RECEIVED,
+            "diterima, data=${message.data.keys.sorted()}, blokNotification=${message.notification != null}, " +
+                "payload=" + if (payload != null) "valid" else "TIDAK VALID (dibuang)",
+        )
+        if (payload == null) return
         val container = (application as BnbApp).container
         try {
             runBlocking { container.pushHandler.handle(payload) }

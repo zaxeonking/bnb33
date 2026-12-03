@@ -24,11 +24,16 @@ class PushRegistrar(
 ) {
     /** Panggil di Application.onCreate, sebelum komponen FCM apa pun menerima pesan. */
     fun initFirebase() {
-        if (!PushConfig.enabled) return
+        if (!PushConfig.enabled) {
+            PushDiag.put(context, PushDiag.INIT, "NONAKTIF: secret FIREBASE_* kosong di build ini")
+            return
+        }
         try {
             if (FirebaseApp.getApps(context).isEmpty()) FirebaseApp.initializeApp(context, PushConfig.options())
+            PushDiag.put(context, PushDiag.INIT, "OK")
         } catch (e: Exception) {
             // Konfigurasi salah: FCM tidak jalan, app tetap normal.
+            PushDiag.put(context, PushDiag.INIT, "GAGAL: ${e.javaClass.simpleName}: ${e.message}")
         }
     }
 
@@ -40,7 +45,10 @@ class PushRegistrar(
         }
 
     suspend fun sync(force: Boolean = false) {
-        if (!ready()) return
+        if (!ready()) {
+            PushDiag.put(context, PushDiag.SUBSCRIBE, "dilewati: Firebase belum aktif")
+            return
+        }
         try {
             val ids = OrderRules.active(orderStore.snapshot(), System.currentTimeMillis())
                 .take(MAX_IDS)
@@ -48,26 +56,43 @@ class PushRegistrar(
                 .sorted()
             val previous = prefStore.pushSignature()
             // Belum pernah mendaftar dan tidak ada pesanan aktif: tidak ada yang perlu dikirim.
-            if (ids.isEmpty() && previous.isEmpty()) return
+            if (ids.isEmpty() && previous.isEmpty()) {
+                PushDiag.put(context, PushDiag.SUBSCRIBE, "dilewati: belum ada pesanan aktif di HP ini")
+                return
+            }
             val token = fetchToken() ?: return
             val signature = token + "|" + ids.joinToString(",")
-            if (!force && signature == previous) return
+            if (!force && signature == previous) {
+                PushDiag.put(context, PushDiag.SUBSCRIBE, "dilewati: sudah terdaftar (${ids.size} pesanan)")
+                return
+            }
             api.postPushSubscribe(token, ids)
+            PushDiag.put(context, PushDiag.SUBSCRIBE, "OK: terdaftar di server (${ids.size} pesanan aktif)")
             // Daftar kosong = server menghapus token; tanda dikosongkan agar tidak dikirim berulang.
             prefStore.setPushSignature(if (ids.isEmpty()) "" else signature)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // Gagal (offline dll): tanda tidak disimpan, dicoba lagi pada sinkron berikutnya.
+            PushDiag.put(context, PushDiag.SUBSCRIBE, "GAGAL: ${e.javaClass.simpleName}: ${e.message}")
         }
     }
 
     private suspend fun fetchToken(): String? = suspendCancellableCoroutine { cont ->
         try {
             FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
-                if (cont.isActive) cont.resume(if (task.isSuccessful) task.result?.takeIf { it.isNotBlank() } else null)
+                val token = if (task.isSuccessful) task.result?.takeIf { it.isNotBlank() } else null
+                if (token != null) {
+                    PushDiag.put(context, PushDiag.TOKEN, "OK (${token.take(10)}...)")
+                    PushDiag.put(context, PushDiag.TOKEN_FULL, token)
+                } else {
+                    val why = task.exception?.let { "${it.javaClass.simpleName}: ${it.message}" } ?: "token kosong"
+                    PushDiag.put(context, PushDiag.TOKEN, "GAGAL ambil token: $why")
+                }
+                if (cont.isActive) cont.resume(token)
             }
         } catch (e: Exception) {
+            PushDiag.put(context, PushDiag.TOKEN, "GAGAL: ${e.javaClass.simpleName}: ${e.message}")
             if (cont.isActive) cont.resume(null)
         }
     }
