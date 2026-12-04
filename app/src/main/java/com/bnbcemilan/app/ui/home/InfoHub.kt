@@ -218,13 +218,7 @@ private fun SectionTitle(title: String, subtitle: String? = null) {
 
 @Composable
 fun HowPanel() {
-    Column(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            "Pesan lewat aplikasi dalam 4 langkah mudah.",
-            fontSize = 14.sp, color = BnbColors.Muted, textAlign = TextAlign.Center,
-            modifier = Modifier.wrapWidth().fillMaxWidth(),
-        )
-        Spacer(Modifier.height(18.dp))
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         HowToCarousel()
     }
 }
