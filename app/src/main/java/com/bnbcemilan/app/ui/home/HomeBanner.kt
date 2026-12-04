@@ -105,6 +105,13 @@ fun HomeBanner(onOrder: () -> Unit, modifier: Modifier = Modifier, scrollY: () -
     val dragged by pager.interactionSource.collectIsDraggedAsState()
     LaunchedEffect(dragged, reduced) {
         if (dragged) return@LaunchedEffect
+        // Pindah tab saat banner sedang bergeser: state pager tersimpan di tengah dua slide (offset pecahan),
+        // lalu ikut dipulihkan saat kembali ke Beranda sehingga banner terlihat nyangkut setengah geser.
+        // Rapikan dulu ke slide terdekat sebelum timer jalan lagi. Dilewati bila pager memang sedang bergerak
+        // (mis. meluncur setelah jari dilepas).
+        if (pager.currentPageOffsetFraction != 0f && !pager.isScrollInProgress) {
+            pager.scrollToPage(pager.currentPage)
+        }
         while (true) {
             delay(AUTO_SLIDE_MS)
             if (reduced) pager.scrollToPage(pager.currentPage + 1)

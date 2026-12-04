@@ -65,6 +65,9 @@ data class ToastContent(val kind: ToastKind, val title: String, val body: String
     companion object {
         private val ADDED = Regex("^(.*?)(?: (×\\d+))? ditambahkan ✓$")
 
+        /** True bila [text] adalah pesan "<nama> [×n] ditambahkan ✓" (berhasil masuk keranjang). */
+        fun isAddedToCart(text: String): Boolean = ADDED.matches(text)
+
         /** Pesan "<nama> [×n] ditambahkan ✓" jadi judul "Masuk keranjang" + nama menu; pesan lain apa adanya. */
         fun from(text: String, kind: ToastKind?): ToastContent {
             ADDED.find(text)?.let { m ->
@@ -91,9 +94,14 @@ class ToastState {
     var durationMs by mutableStateOf(2200L)
         private set
 
-    fun show(text: String, ms: Long = 2200L, kind: ToastKind? = null) {
+    /** Aksi saat spanduk diketuk (mis. buka Keranjang). Null = ketuk hanya menutup spanduk. */
+    var onClick by mutableStateOf<(() -> Unit)?>(null)
+        private set
+
+    fun show(text: String, ms: Long = 2200L, kind: ToastKind? = null, onClick: (() -> Unit)? = null) {
         message = text
         this.kind = kind
+        this.onClick = onClick
         durationMs = ms
         serial++
     }
@@ -164,7 +172,12 @@ fun ToastHost(state: ToastState, modifier: Modifier = Modifier) {
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = { state.hide() },
+                    // Tutup spanduk lalu jalankan aksinya (bila ada), mis. langsung ke Keranjang.
+                    onClick = {
+                        val action = state.onClick
+                        state.hide()
+                        action?.invoke()
+                    },
                 )
                 .padding(horizontal = 14.dp, vertical = 12.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
@@ -209,6 +222,10 @@ fun ToastHost(state: ToastState, modifier: Modifier = Modifier) {
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+            // Panah kecil sebagai petunjuk bahwa spanduk bisa diketuk.
+            if (state.onClick != null) {
+                Icon(BnbIcons.Chevron, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
             }
         }
     }

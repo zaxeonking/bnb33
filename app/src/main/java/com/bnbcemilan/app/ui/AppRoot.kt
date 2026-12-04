@@ -177,6 +177,13 @@ fun AppRoot(container: AppContainer) {
 
     // Katalog dimuat & di-refresh tiap 30 dtk oleh MainActivity selama app terlihat (repeatOnLifecycle STARTED).
     val toast = remember { ToastState() }
+    // Pesan "ditambahkan ✓" bisa diketuk: langsung membuka tab Keranjang. Pesan lain hanya tertutup bila diketuk.
+    val showAppToast: (String) -> Unit = { text ->
+        toast.show(
+            text,
+            onClick = if (com.bnbcemilan.app.ui.components.ToastContent.isAddedToCart(text)) ({ tab = AppTab.CART }) else null,
+        )
+    }
     val context = LocalContext.current
     val checkout = container.checkout
 
@@ -287,7 +294,7 @@ fun AppRoot(container: AppContainer) {
                                 container.cartStore.add(container.catalogRepo.state.value.catalog, productId, optionId)
                             },
                             loadReviews = { id -> container.api.getReviewsByProduct(id) },
-                            showToast = { toast.show(it) },
+                            showToast = showAppToast,
                             onOpenMenu = { tab = AppTab.MENU },
                             onOpenCategory = { id -> menuCategoryRequest = id; tab = AppTab.MENU },
                             onOpenSearch = { menuFocusSearch = true; tab = AppTab.MENU },
@@ -300,7 +307,7 @@ fun AppRoot(container: AppContainer) {
                                 container.cartStore.add(container.catalogRepo.state.value.catalog, productId, optionId)
                             },
                             loadReviews = { id -> container.api.getReviewsByProduct(id) },
-                            showToast = { toast.show(it) },
+                            showToast = showAppToast,
                             bottomSpace = bottomSpace,
                             requestedCategory = menuCategoryRequest,
                             onRequestedCategoryHandled = { menuCategoryRequest = null },

@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -91,16 +92,18 @@ fun DeveloperPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) { if (!reduced) fade.animateTo(1f, tween(380, easing = FastOutSlowInEasing)) }
 
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // Posisi gulir dipakai ilustrasi header/footer untuk efek paralaks (dibaca di graphicsLayer, bukan recomposition).
+    val scrollState = rememberScrollState()
 
     Column(
         modifier
             .fillMaxWidth()
             .background(DevPalette.Background)
-            .verticalScroll(rememberScrollState(), flingBehavior = rememberLenisFling())
+            .verticalScroll(scrollState, flingBehavior = rememberLenisFling())
             .graphicsLayer { alpha = fade.value },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        DeveloperHeader(onBack)
+        DeveloperHeader(onBack, scroll = { scrollState.value })
 
         // Kartu utama naik menimpa bagian bawah header (seperti desain).
         Column(Modifier.pullUp(28.dp).wrapWidth(520.dp)) {
@@ -109,7 +112,7 @@ fun DeveloperPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
             ThankYouCard()
         }
 
-        DeveloperFooter(navBottom)
+        DeveloperFooter(navBottom, fromBottom = { scrollState.maxValue - scrollState.value })
     }
 }
 
@@ -125,10 +128,12 @@ private fun Modifier.pullUp(amount: Dp): Modifier = this.layout { measurable, co
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun DeveloperHeader(onBack: () -> Unit) {
+private fun DeveloperHeader(onBack: () -> Unit, scroll: () -> Int) {
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val reduced = rememberReducedMotion()
+    val fadePx = with(LocalDensity.current) { 180.dp.toPx() }
     Box(Modifier.fillMaxWidth().height(statusTop + 236.dp)) {
-        DeveloperHeaderArt(Modifier.matchParentSize())
+        DeveloperHeaderArt(Modifier.matchParentSize(), scroll = scroll)
 
         // Tombol kembali: fungsi sama dengan sebelumnya (onBack dari AppRoot).
         Box(
@@ -150,7 +155,15 @@ private fun DeveloperHeader(onBack: () -> Unit) {
         Column(
             Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 24.dp, end = 120.dp, bottom = 80.dp),
+                .padding(start = 24.dp, end = 120.dp, bottom = 80.dp)
+                // Judul tertinggal di belakang isi lalu memudar saat halaman digulir (paralaks).
+                .graphicsLayer {
+                    if (!reduced) {
+                        val s = scroll().toFloat()
+                        translationY = s * 0.35f
+                        alpha = (1f - s / fadePx).coerceIn(0f, 1f)
+                    }
+                },
         ) {
             FitText(
                 "Tim Pengembang",
@@ -363,9 +376,9 @@ private fun ThankYouCard() {
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun DeveloperFooter(navBottom: Dp) {
+private fun DeveloperFooter(navBottom: Dp, fromBottom: () -> Int) {
     Box(Modifier.fillMaxWidth().height(190.dp + navBottom)) {
-        DeveloperFooterArt(Modifier.matchParentSize())
+        DeveloperFooterArt(Modifier.matchParentSize(), fromBottom = fromBottom)
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
