@@ -168,3 +168,14 @@ Laporkan: apakah blur terlihat benar, apakah ada kedipan saat pertama kali tampi
 | 2026-12-02 | Kartu produk | Menunggu CI | Baris "No Rating \| 0 terjual" (`MetaRow` di `ProductCard.kt`) pecah jadi 2 baris di kartu sempit / font HP besar. Kini `maxLines = 1`, `softWrap = false`, pemisah dirapatkan ("  \|  " -> " \| "), dan bila masih tak muat ukuran huruf dikecilkan bertahap (x0,92 lewat `onTextLayout`) sampai muat, minimal 9 sp; di bawah itu dipotong "...". Belum dibuild di sisi Claude. |
 
 | 2026-12-02 | Profil: Tim Pengembang v2 | Menunggu CI | Kartu tidak lagi langsung di Profil. Kini tombol keempat "Tim Pengembang" (ikon "</>" `BnbIcons.Code`, warna gelap, subjudul "Anra & Aziz") di bawah Sosial Media, sama gaya dengan 3 tombol info lain; ketuk -> halaman penuh `InfoPageScreen` (`HomePanel.TIM`) berisi `DeveloperCard` (judul kartu "Dibuat oleh"). Belum dibuild di sisi Claude. |
+
+## Redesign halaman Tim Pengembang
+- `ui/tabs/DeveloperCard.kt`: sekarang berisi `DeveloperPage` (header ilustrasi, kartu pengembang, tombol Lapor Bug, Terima Kasih, footer). Aksi Lapor Bug (WhatsApp admin + versi/HP) dan data pengembang tidak berubah.
+- `ui/tabs/DeveloperArt.kt`: ilustrasi Fuji/torii/pagoda/awan/bukit dengan Canvas (tanpa aset/dependency baru) + `DevPalette` (palet lokal halaman ini).
+- `ui/icons/BnbIcons.kt`: tambah Bug, Palette, People, Info, Android, Sparkle.
+- `InfoPageScreen` mengarahkan panel TIM ke `DeveloperPage`; `AppRoot` tidak menambah padding status bar untuk panel TIM (ilustrasi sampai ke atas layar). Halaman info lain tidak berubah.
+
+## Halaman "Perbarui versi" (cek update)
+- `data/update/UpdateChecker.kt`: membaca GitHub Releases repo (`BuildConfig.GITHUB_REPO`, otomatis dari `GITHUB_REPOSITORY` di Actions), mencari release dengan nomor build ("versionCode: N" / "(run #N)") lebih besar dari `BuildConfig.VERSION_CODE`. Gagal apa pun = tidak ada update (diam). Tes: `UpdateCheckerTest`.
+- `ui/update/UpdateScreen.kt`: halaman penuh (panah kembali, ilustrasi, "Update sekarang" = buka unduhan APK, "Nanti aja" = tutup). Muncul sekali per proses setelah intro, lewat `AppRoot`.
+- Workflow: catatan release kini memuat "versionCode: N". Repo harus publik agar API GitHub bisa dibaca tanpa token.

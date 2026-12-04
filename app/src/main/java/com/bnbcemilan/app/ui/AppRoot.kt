@@ -106,6 +106,9 @@ fun AppRoot(container: AppContainer) {
     // Halaman info (Kontak Admin / Cara Pesan / Sosial Media): layar penuh seperti checkout.
     var infoPanelName by rememberSaveable { mutableStateOf<String?>(null) }
     val infoPanel: HomePanel? = infoPanelName?.let { n -> HomePanel.entries.firstOrNull { it.name == n } }
+    // Halaman "Perbarui versi": muncul sekali per proses bila ada APK yang lebih baru.
+    var pendingUpdate by remember { mutableStateOf<com.bnbcemilan.app.data.update.AppUpdate?>(null) }
+    var showUpdate by remember { mutableStateOf(false) }
     // Pindah tab (mis. lewat notifikasi sistem) menutup halaman info, jadi tidak tersisa saat balik ke Profile.
     LaunchedEffect(tab) { if (tab != AppTab.PROFILE) infoPanelName = null }
     val stateHolder = rememberSaveableStateHolder()
@@ -221,7 +224,7 @@ fun AppRoot(container: AppContainer) {
     // Halaman info TIDAK menyembunyikan header/tab bar: ia jadi lapisan di atas seluruh layar, jadi saat
     // masuk/keluar tak ada lompatan tata letak (header muncul mendadak & isi terdorong).
     val hdrHidden = tab == AppTab.CART && (checkout.step == CartStep.CHECKOUT || checkout.step == CartStep.SKELETON)
-    val darkStatusIcons = hdrHidden || infoPanel != null
+    val darkStatusIcons = hdrHidden || infoPanel != null || showUpdate
     androidx.compose.runtime.SideEffect {
         (hdrView.context as? android.app.Activity)?.window?.let {
             androidx.core.view.WindowCompat.getInsetsController(it, hdrView).isAppearanceLightStatusBars = darkStatusIcons
@@ -387,7 +390,8 @@ fun AppRoot(container: AppContainer) {
                     // Tahan sentuhan supaya tidak tembus ke tab bar / isi di bawahnya.
                     .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
                     .background(BnbColors.Cream)
-                    .statusBarsPadding(),
+                    // Halaman Tim Pengembang menggambar ilustrasinya sampai ke bawah status bar sendiri.
+                    .then(if ((infoPanel ?: lastInfo) == HomePanel.TIM) Modifier else Modifier.statusBarsPadding()),
             ) {
                 (infoPanel ?: lastInfo)?.let { InfoPageScreen(panel = it, onBack = { infoPanelName = null }, onResyncPush = { container.pushRegistrar.sync(force = true) }) }
             }
@@ -416,6 +420,39 @@ fun AppRoot(container: AppContainer) {
                 onDelete = { n -> scope.launch { container.notifStore.remove(n.id) } },
                 onDismiss = { showNotif = false },
             )
+        }
+
+        // Cek update setelah intro selesai (tidak menimpa intro / kunci malam). Gagal apa pun = diam saja.
+        LaunchedEffect(showIntro, locked) {
+            if (!showIntro && !locked && !container.updatePromptDone) {
+                container.updatePromptDone = true
+                container.updateChecker.check()?.let { pendingUpdate = it; showUpdate = true }
+            }
+        }
+        BackHandler(enabled = showUpdate) { showUpdate = false }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = showUpdate,
+            modifier = Modifier.fillMaxSize(),
+            enter = if (reducedMotion) EnterTransition.None else
+                androidx.compose.animation.slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it / 6 } +
+                    fadeIn(tween(260, easing = FastOutSlowInEasing)),
+            exit = if (reducedMotion) ExitTransition.None else
+                fadeOut(tween(200, easing = FastOutSlowInEasing)),
+        ) {
+            pendingUpdate?.let { u ->
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
+                    com.bnbcemilan.app.ui.update.UpdateScreen(
+                        update = u,
+                        onUpdate = {
+                            if (!com.bnbcemilan.app.ui.components.Links.open(ctx, u.downloadUrl)) {
+                                android.widget.Toast.makeText(ctx, "Tidak ada aplikasi yang bisa membuka tautan ini.", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onLater = { showUpdate = false },
+                    )
+                }
+            }
         }
 
         if (showIntro) {

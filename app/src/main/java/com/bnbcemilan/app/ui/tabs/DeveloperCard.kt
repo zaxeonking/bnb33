@@ -2,27 +2,51 @@ package com.bnbcemilan.app.ui.tabs
 
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -31,53 +55,147 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bnbcemilan.app.BuildConfig
+import com.bnbcemilan.app.R
 import com.bnbcemilan.app.core.StoreConfig
-import com.bnbcemilan.app.ui.components.BnbButton
+import com.bnbcemilan.app.ui.components.FitText
 import com.bnbcemilan.app.ui.components.Links
+import com.bnbcemilan.app.ui.components.pressScale
+import com.bnbcemilan.app.ui.components.rememberLenisFling
+import com.bnbcemilan.app.ui.components.rememberReducedMotion
 import com.bnbcemilan.app.ui.components.staggerIn
-import com.bnbcemilan.app.ui.theme.BnbColors
+import com.bnbcemilan.app.ui.components.wrapWidth
+import com.bnbcemilan.app.ui.icons.BnbIcons
 
 /** Label versi di Profil: "v" + versionName dari app/build.gradle.kts; build = versionCode dari CI, jadi laporan bug bisa dicocokkan ke APK-nya. */
 private val APP_VERSION = "v${BuildConfig.VERSION_NAME}"
 
 private data class Dev(val name: String, val kelas: String, val color: Color)
 
-private val Anra = Dev("Anra", "X-E4", BnbColors.Olive)
-private val Aziz = Dev("Aziz", "X-E7", BnbColors.Orange)
+private val Anra = Dev("Anra", "X-E4", DevPalette.Olive)
+private val Aziz = Dev("Aziz", "X-E7", DevPalette.Accent)
+
+private val CardSoft = Color(0xFFF3F2EC)
+private val Hairline = Color(0xFFE6E2D6)
 
 /**
- * Isi halaman "Tim Pengembang" (dibuka dari tombol keempat di tab Profil, lewat InfoPageScreen):
- * peran tiap orang, versi aplikasi, tombol lapor bug (WhatsApp admin), ucapan terima kasih, dan hak cipta.
+ * Halaman penuh "Tim Pengembang" (dibuka dari tombol keempat di tab Profil, lewat InfoPageScreen):
+ * header ilustrasi bertema alam Jepang, peran tiap orang, tombol lapor bug (WhatsApp admin),
+ * ucapan terima kasih, versi aplikasi, dan hak cipta. Halaman ini menggambar sendiri area di bawah
+ * status bar (AppRoot tidak menambah padding status bar untuk halaman ini).
  */
 @Composable
-fun DeveloperCard(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val versionText = "$APP_VERSION (build ${BuildConfig.VERSION_CODE})"
-    val shape = RoundedCornerShape(22.dp)
+fun DeveloperPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val reduced = rememberReducedMotion()
+    // Fade-in ringan saat halaman dibuka.
+    val fade = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(Unit) { if (!reduced) fade.animateTo(1f, tween(380, easing = FastOutSlowInEasing)) }
+
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Column(
         modifier
-            .staggerIn(1)
             .fillMaxWidth()
-            .background(BnbColors.White, shape)
-            .border(1.dp, BnbColors.Line.copy(alpha = 0.7f), shape)
-            .padding(16.dp),
+            .background(DevPalette.Background)
+            .verticalScroll(rememberScrollState(), flingBehavior = rememberLenisFling())
+            .graphicsLayer { alpha = fade.value },
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            "Dibuat oleh", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark,
-            modifier = Modifier.semantics { heading() },
-        )
-        Spacer(Modifier.height(10.dp))
+        DeveloperHeader(onBack)
 
-        DevRow(role = "Website", devs = listOf(Anra))
-        DevDivider()
-        DevRow(role = "Aplikasi Android", devs = listOf(Aziz))
-        DevDivider()
-        DevRow(role = "Desain", devs = listOf(Anra, Aziz))
+        // Kartu utama naik menimpa bagian bawah header (seperti desain).
+        Column(Modifier.pullUp(28.dp).wrapWidth(520.dp)) {
+            MainCard()
+            Spacer(Modifier.height(16.dp))
+            ThankYouCard()
+        }
 
+        DeveloperFooter(navBottom)
+    }
+}
+
+/** Mengurangi tinggi yang dilaporkan ke atas lalu menggeser konten naik: menimpa elemen di atasnya tanpa celah di bawah. */
+private fun Modifier.pullUp(amount: Dp): Modifier = this.layout { measurable, constraints ->
+    val p = measurable.measure(constraints)
+    val up = amount.roundToPx()
+    layout(p.width, (p.height - up).coerceAtLeast(0)) { p.place(0, -up) }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Header
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun DeveloperHeader(onBack: () -> Unit) {
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    Box(Modifier.fillMaxWidth().height(statusTop + 236.dp)) {
+        DeveloperHeaderArt(Modifier.matchParentSize())
+
+        // Tombol kembali: fungsi sama dengan sebelumnya (onBack dari AppRoot).
+        Box(
+            Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 16.dp, top = statusTop + 12.dp)
+                .size(48.dp)
+                .pressScale(0.94f)
+                .shadow(6.dp, RoundedCornerShape(16.dp), ambientColor = DevPalette.Olive.copy(alpha = 0.25f), spotColor = DevPalette.Olive.copy(alpha = 0.25f))
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White.copy(alpha = 0.92f))
+                .clickable(role = Role.Button, onClick = onBack)
+                .semantics { contentDescription = "Kembali" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(BnbIcons.Back, contentDescription = null, tint = DevPalette.Olive, modifier = Modifier.size(24.dp))
+        }
+
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 24.dp, end = 120.dp, bottom = 80.dp),
+        ) {
+            FitText(
+                "Tim Pengembang",
+                fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = DevPalette.Text,
+                modifier = Modifier.semantics { heading() },
+                minSize = 20.sp,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Orang-orang di balik ${StoreConfig.NAME}",
+                fontSize = 14.sp, lineHeight = 19.sp, color = DevPalette.TextMuted,
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Kartu utama: pengembang + tombol lapor bug
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun MainCard() {
+    val context = LocalContext.current
+    val versionText = "$APP_VERSION (build ${BuildConfig.VERSION_CODE})"
+    val shape = RoundedCornerShape(28.dp)
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .shadow(8.dp, shape, clip = false, ambientColor = DevPalette.Olive.copy(alpha = 0.18f), spotColor = DevPalette.Olive.copy(alpha = 0.22f))
+            .background(DevPalette.Surface, shape)
+            .border(1.dp, Hairline.copy(alpha = 0.7f), shape)
+            .padding(horizontal = 16.dp, vertical = 18.dp),
+    ) {
+        SectionTitle(icon = BnbIcons.People, title = "Dibuat oleh", iconBackground = null)
         Spacer(Modifier.height(14.dp))
-        BnbButton(
-            text = "Lapor Bug / Kasih Masukan",
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            DevCard(index = 1, role = "Website", roleIcon = BnbIcons.Code, badgeIcon = BnbIcons.Globe, devs = listOf(Anra))
+            DevCard(index = 2, role = "Aplikasi Android", roleIcon = BnbIcons.Android, badgeIcon = BnbIcons.Android, devs = listOf(Aziz))
+            DevCard(index = 3, role = "Desain", roleIcon = BnbIcons.Palette, badgeIcon = BnbIcons.Palette, devs = listOf(Anra, Aziz))
+        }
+
+        Spacer(Modifier.height(16.dp))
+        BugReportButton(
             onClick = {
                 val text = android.net.Uri.encode(
                     "Halo Admin BnB Cemilan, saya mau lapor bug / kasih masukan.\n\n" +
@@ -89,75 +207,181 @@ fun DeveloperCard(modifier: Modifier = Modifier) {
                     Toast.makeText(context, "Tidak ada aplikasi yang bisa membuka tautan ini.", Toast.LENGTH_SHORT).show()
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
-            color = BnbColors.Olive,
-        )
-
-        Spacer(Modifier.height(16.dp))
-        Text("Terima Kasih", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = BnbColors.Dark)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "Untuk bapak/ibu guru yang membimbing, pemilik BnB Cemilan yang sudah percaya, " +
-                "dan teman-teman tester yang rela mencoba versi yang masih banyak bug-nya.",
-            fontSize = 13.sp, lineHeight = 18.sp, color = BnbColors.Muted,
-        )
-
-        Spacer(Modifier.height(16.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(BnbColors.Line.copy(alpha = 0.8f)))
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "Versi $versionText",
-            fontSize = 12.sp, color = BnbColors.Muted, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            "© 2026 ${StoreConfig.NAME}",
-            fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = BnbColors.Muted, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
 
+/** Judul section: ikon + judul + garis tipis yang mengisi sisa lebar. */
 @Composable
-private fun DevDivider() {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(BnbColors.Line.copy(alpha = 0.8f)))
+private fun SectionTitle(icon: ImageVector, title: String, iconBackground: Color?) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (iconBackground != null) {
+            Box(Modifier.size(30.dp).background(iconBackground, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+        } else {
+            Icon(icon, contentDescription = null, tint = DevPalette.Olive, modifier = Modifier.size(28.dp))
+        }
+        Text(
+            title, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = DevPalette.Text,
+            modifier = Modifier.semantics { heading() },
+        )
+        Box(Modifier.weight(1f).height(1.dp).background(DevPalette.Olive.copy(alpha = 0.45f)))
+    }
 }
 
-/** Satu baris peran: avatar inisial (bertumpuk bila lebih dari satu), nama, kelas di bawahnya. */
+/** Satu kartu pengembang: avatar inisial (bertumpuk bila lebih dari satu) dengan lencana ikon peran, peran, nama, kelas. */
 @Composable
-private fun DevRow(role: String, devs: List<Dev>) {
+private fun DevCard(index: Int, role: String, roleIcon: ImageVector, badgeIcon: ImageVector, devs: List<Dev>) {
+    val shape = RoundedCornerShape(20.dp)
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        Modifier
+            .staggerIn(index)
+            .fillMaxWidth()
+            .pressScale(0.98f)
+            .background(CardSoft, shape)
+            .border(1.dp, Hairline.copy(alpha = 0.6f), shape)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val avatar = 52.dp
+        val overlap = 16.dp
+        Box(Modifier.width(88.dp).height(avatar + 8.dp)) {
+            devs.forEachIndexed { i, dev ->
+                Box(
+                    Modifier
+                        .offset(x = (avatar - overlap) * i)
+                        .size(avatar)
+                        .background(dev.color, CircleShape)
+                        .border(2.dp, DevPalette.Surface, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(dev.name.first().uppercase(), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                }
+            }
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = (-2).dp)
+                    .size(26.dp)
+                    .shadow(2.dp, CircleShape)
+                    .background(DevPalette.Surface, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(badgeIcon, contentDescription = null, tint = DevPalette.Text.copy(alpha = 0.85f), modifier = Modifier.size(15.dp))
+            }
+        }
+        Spacer(Modifier.width(6.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Icon(roleIcon, contentDescription = null, tint = DevPalette.Olive, modifier = Modifier.size(14.dp))
+                Text(role, fontSize = 12.sp, color = DevPalette.TextMuted, fontWeight = FontWeight.Medium, maxLines = 1)
+            }
+            FitText(
+                devs.joinToString(" & ") { it.name },
+                fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = DevPalette.Text,
+            )
+            Text(devs.joinToString(" · ") { it.kelas }, fontSize = 13.sp, color = DevPalette.TextMuted)
+        }
+        // Hiasan kecil (bukan tombol).
+        Icon(
+            BnbIcons.Sparkle, contentDescription = null,
+            tint = DevPalette.SoftGreen.copy(alpha = 0.75f),
+            modifier = Modifier.padding(start = 8.dp, end = 4.dp).size(18.dp),
+        )
+    }
+}
+
+/** Tombol utama hijau zaitun dengan ikon bug, panah di kanan, dan ripple saat ditekan. */
+@Composable
+private fun BugReportButton(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .pressScale(0.97f)
+            .shadow(6.dp, shape, ambientColor = DevPalette.Olive.copy(alpha = 0.30f), spotColor = DevPalette.Olive.copy(alpha = 0.40f))
+            .clip(shape)
+            .background(Brush.horizontalGradient(listOf(Color(0xFF55702A), DevPalette.Olive, Color(0xFF72904A))))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val size = 42.dp
-        val overlap = 14.dp
-        Box(Modifier.width(size + (size - overlap) * (devs.size - 1)).height(size)) {
-            devs.forEachIndexed { i, dev ->
-                Initial(dev, size, Modifier.offset(x = (size - overlap) * i))
-            }
+        Icon(BnbIcons.Bug, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+        Box(Modifier.weight(1f)) {
+            FitText("Lapor Bug / Kasih Masukan", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
         }
-        Column(Modifier.weight(1f)) {
-            Text(role, fontSize = 12.sp, color = BnbColors.Muted, fontWeight = FontWeight.SemiBold)
-            Text(
-                devs.joinToString(" & ") { it.name },
-                fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark,
-            )
-            Text(devs.joinToString(" · ") { it.kelas }, fontSize = 12.5.sp, color = BnbColors.OliveDeep)
-        }
+        Icon(BnbIcons.Chevron, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Terima kasih
+// ---------------------------------------------------------------------------------------------
+
 @Composable
-private fun Initial(dev: Dev, size: Dp, modifier: Modifier = Modifier) {
+private fun ThankYouCard() {
+    val shape = RoundedCornerShape(24.dp)
     Box(
-        modifier
-            .size(size)
-            .background(dev.color, CircleShape)
-            .border(2.dp, BnbColors.White, CircleShape),
-        contentAlignment = Alignment.Center,
+        Modifier
+            .fillMaxWidth()
+            .shadow(5.dp, shape, clip = false, ambientColor = DevPalette.Olive.copy(alpha = 0.14f), spotColor = DevPalette.Olive.copy(alpha = 0.16f))
+            .background(DevPalette.Surface, shape)
+            .border(1.dp, Hairline.copy(alpha = 0.7f), shape),
     ) {
-        Text(dev.name.first().uppercase(), fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.White)
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 18.dp)) {
+            // Baris judul menyisakan ruang di kanan untuk maskot, supaya ilustrasi tidak menutupi teks.
+            Row(Modifier.padding(end = 72.dp)) {
+                SectionTitle(icon = BnbIcons.Info, title = "Terima Kasih", iconBackground = DevPalette.Olive)
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Untuk bapak/ibu guru yang membimbing, pemilik BnB Cemilan yang sudah percaya, " +
+                    "dan teman-teman tester yang rela mencoba versi yang masih banyak bug-nya.",
+                fontSize = 14.sp, lineHeight = 21.sp, color = DevPalette.Text.copy(alpha = 0.82f),
+            )
+        }
+        // Maskot chibi (logo aplikasi) sebagai dekorasi di sudut kanan atas, di luar area teks.
+        Image(
+            painter = painterResource(R.drawable.logo),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = (-12).dp, y = (-14).dp)
+                .size(60.dp)
+                .shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = DevPalette.Olive.copy(alpha = 0.2f), spotColor = DevPalette.Olive.copy(alpha = 0.2f))
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White),
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Footer
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun DeveloperFooter(navBottom: Dp) {
+    Box(Modifier.fillMaxWidth().height(190.dp + navBottom)) {
+        DeveloperFooterArt(Modifier.matchParentSize())
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = navBottom + 26.dp)
+                .background(Color(0xFFE4ECD8).copy(alpha = 0.92f), RoundedCornerShape(24.dp))
+                .padding(horizontal = 34.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                "Versi $APP_VERSION (build ${BuildConfig.VERSION_CODE})",
+                fontSize = 14.sp, color = DevPalette.Text, textAlign = TextAlign.Center,
+            )
+            Text(
+                "© 2026 ${StoreConfig.NAME}",
+                fontSize = 14.sp, color = DevPalette.Text, textAlign = TextAlign.Center,
+            )
+        }
     }
 }

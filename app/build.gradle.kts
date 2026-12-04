@@ -12,6 +12,9 @@ val apiBaseUrl: String = (findProperty("API_BASE_URL") as String?)
     ?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }
     ?: "https://bnb33.vercel.app"
 val appVersionCode: Int = (findProperty("VERSION_CODE") as String?)?.toIntOrNull() ?: 1
+// "pemilik/repo" GitHub tempat APK dirilis (untuk cek update). Di GitHub Actions terisi otomatis dari GITHUB_REPOSITORY.
+val githubRepo: String = ((findProperty("GITHUB_REPO") as String?) ?: System.getenv("GITHUB_REPOSITORY") ?: "")
+    .replace("\"", "").trim()
 
 // ---- Penandatanganan APK release ----
 // Kredensial dibaca dari -P... atau variabel lingkungan (diisi workflow dari GitHub Secrets).
@@ -52,6 +55,7 @@ android {
         versionCode = appVersionCode
         versionName = "1.0.0"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        buildConfigField("String", "GITHUB_REPO", "\"$githubRepo\"")
         buildConfigField("String", "FIREBASE_API_KEY", "\"$fbApiKey\"")
         buildConfigField("String", "FIREBASE_APP_ID", "\"$fbAppId\"")
         buildConfigField("String", "FIREBASE_PROJECT_ID", "\"$fbProjectId\"")

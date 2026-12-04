@@ -15,6 +15,7 @@ import com.bnbcemilan.app.data.store.OrderStore
 import com.bnbcemilan.app.data.store.PrefStore
 import com.bnbcemilan.app.data.store.ProfileStore
 import com.bnbcemilan.app.data.store.bnbDataStore
+import com.bnbcemilan.app.data.update.UpdateChecker
 import com.bnbcemilan.app.notify.NotifReviewer
 import com.bnbcemilan.app.notify.SystemNotifier
 import com.bnbcemilan.app.push.BackgroundSync
@@ -58,6 +59,9 @@ class AppContainer(context: Context) {
 
     val catalogRepo = CatalogRepo(api, cartStore)
 
+    /** Cek APK terbaru di GitHub Releases (halaman "Perbarui versi"). Nonaktif bila GITHUB_REPO kosong. */
+    val updateChecker = UpdateChecker(httpClient, BuildConfig.GITHUB_REPO, BuildConfig.VERSION_CODE)
+
     val notifier = SystemNotifier(appContext)
     val statusSync = StatusSync(supabase, orderStore, notifStore, catalogRepo, notifier)
     /** Ulasan langsung dari notifikasi "Pesanan Selesai" (bintang + komentar inline). */
@@ -98,4 +102,8 @@ class AppContainer(context: Context) {
     /** Intro hanya diputar sekali per proses (sama dengan sessionStorage di web). */
     @Volatile
     var introShown: Boolean = false
+
+    /** Ajakan update hanya ditampilkan sekali per proses; "Nanti aja" menyimpannya sampai app dibuka lagi. */
+    @Volatile
+    var updatePromptDone: Boolean = false
 }

@@ -190,7 +190,7 @@ jobs:
           gh release create "$TAG" "$NAME#BnB Cemilan.apk" \
             --target "${{ github.sha }}" \
             --title "BnB Cemilan $TAG" \
-            --notes "APK release bertanda tangan v1.0.0 dari commit ${{ github.sha }} (run #${{ github.run_number }})."
+            --notes "APK release bertanda tangan v1.0.0 dari commit ${{ github.sha }} (run #${{ github.run_number }}). versionCode: ${{ github.run_number }}"
           URL=$(gh release view "$TAG" --json url --jq .url)
           echo "APK: $URL" >> "$GITHUB_STEP_SUMMARY"
           echo "Unduh APK di: $URL"

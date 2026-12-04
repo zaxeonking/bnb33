@@ -422,6 +422,11 @@ fun InfoPageScreen(
     modifier: Modifier = Modifier,
     onResyncPush: (suspend () -> Unit)? = null,
 ) {
+    // Tim Pengembang punya halaman sendiri (header ilustrasi menggantikan judul & tombol kembali bawaan).
+    if (panel == HomePanel.TIM) {
+        com.bnbcemilan.app.ui.tabs.DeveloperPage(onBack = onBack, modifier = modifier.fillMaxSize())
+        return
+    }
     Column(modifier.fillMaxSize().background(BnbColors.Cream), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.wrapWidth(520.dp).height(56.dp)) {
@@ -455,7 +460,7 @@ fun InfoPageScreen(
                 HomePanel.KONTAK -> ContactPanel()
                 HomePanel.CARA -> HowPanel()
                 HomePanel.SOSIAL -> SocialPanel()
-                HomePanel.TIM -> com.bnbcemilan.app.ui.tabs.DeveloperCard(Modifier.wrapWidth(520.dp).padding(top = 14.dp))
+                HomePanel.TIM -> Unit // ditangani DeveloperPage di atas
                 HomePanel.NOTIF -> NotifCheckPanel(onResyncPush)
                 HomePanel.KEBIJAKAN -> PrivacyPanel()
             }
