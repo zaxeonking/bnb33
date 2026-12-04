@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -155,7 +156,9 @@ private fun BannerPage(
 ) {
     // Tiga lapisan bergerak dengan kecepatan berbeda: lingkaran latar paling lambat, gambar sedang, teks paling cepat.
     val k = if (reduced) 0f else 1f
-    Box(Modifier.fillMaxSize().background(slide.background)) {
+    // clipToBounds: lingkaran latar yang bergeser (paralaks) tidak boleh tergambar di luar halamannya, kalau tidak
+    // lingkaran halaman tetangga muncul tiba-tiba di tepi halaman ini saat mulai digeser (terlihat jadi dua).
+    Box(Modifier.fillMaxSize().clipToBounds().background(slide.background)) {
     Box(
         Modifier
             .fillMaxSize()

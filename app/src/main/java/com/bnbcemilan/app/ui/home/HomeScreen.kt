@@ -27,6 +27,13 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.foundation.gestures.stopScroll
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.zIndex
 import com.bnbcemilan.app.ui.components.HeaderBridge
@@ -94,7 +101,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import com.bnbcemilan.app.ui.components.staggerIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -291,9 +297,17 @@ private fun HomeMenu(
             targetState = HomeContent(phase, selected, view),
             contentKey = { it.phase to it.category },
             transitionSpec = {
-                (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(280, delayMillis = 80)) togetherWith
-                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160))) using
-                    androidx.compose.animation.SizeTransform(clip = false)
+                // Tanpa tumpang tindih: isi lama hilang dulu (110 ms), baru isi baru muncul (judul + kartu sekaligus,
+                // satu lapisan). Crossfade lama membuat dua judul bertumpuk di posisi yang sama (teks "hantu").
+                (androidx.compose.animation.fadeIn(
+                    androidx.compose.animation.core.tween(190, delayMillis = 110, easing = androidx.compose.animation.core.LinearOutSlowInEasing),
+                ) togetherWith
+                    androidx.compose.animation.fadeOut(
+                        androidx.compose.animation.core.tween(110, easing = androidx.compose.animation.core.FastOutLinearInEasing),
+                    )) using
+                    androidx.compose.animation.SizeTransform(clip = false) { _, _ ->
+                        androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                    }
             },
             label = "homeContent",
         ) { c ->
@@ -320,7 +334,7 @@ private fun HomeMenu(
                     if (section.isBestSeller && section.products.isEmpty()) {
                         HomeBestSellerEmpty(section)
                     } else if (section.products.isNotEmpty()) {
-                        HomeSection(section, if (query.isBlank()) HOME_MAX_ITEMS else Int.MAX_VALUE, { onOpenCategory(section.id) }, onOpenProduct, onAdd)
+                        HomeSection(section, if (query.isBlank()) HOME_MAX_ITEMS else Int.MAX_VALUE, { onOpenCategory(section.id) }, onOpenProduct, onAdd, scroll)
                     }
                 }
             }
@@ -434,6 +448,9 @@ private fun HomeChip(
 
 private const val ROW_IDLE_RESET_MS = 5_000L
 
+/** Kategori yang petunjuk gesernya sudah diputar (selama proses aplikasi hidup). */
+private val HintedSections = mutableSetOf<String>()
+
 /** Best Seller belum ada isinya: judul tetap tampil + kotak penjelasan, sama dengan tab Menu. */
 @Composable
 private fun HomeBestSellerEmpty(section: MenuSection) {
@@ -458,6 +475,7 @@ private fun HomeSection(
     onOpenMenu: () -> Unit,
     onOpenProduct: (String) -> Unit,
     onAdd: (String) -> Unit,
+    parentScroll: androidx.compose.foundation.ScrollState,
 ) {
     val cardWidth = homeCardWidth()
     // Badge Best Seller menjorok ke atas kartu: beri jarak ekstra di bawah judul section supaya tidak menabrak.
@@ -497,23 +515,58 @@ private fun HomeSection(
                 }
         }
         com.bnbcemilan.app.ui.components.ResetOnTabLeave { rowScroll.scrollTo(0) }
+
+        // Petunjuk "bisa digeser": begitu baris ini masuk layar (saat halaman digulir), baris bergeser sedikit ke kiri
+        // lalu kembali. Sekali per kategori selama aplikasi hidup; dibatalkan otomatis bila pelanggan menyentuhnya.
+        val reducedMotion = rememberReducedMotion()
+        val screenHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
+        val hintPx = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }.toInt()
+        var inView by remember { mutableStateOf(false) }
+        LaunchedEffect(inView, section.id) {
+            if (!inView || reducedMotion || section.id in HintedSections || section.products.size < 2) return@LaunchedEffect
+            delay(450)   // tunggu transisi ganti kategori / gulir mereda
+            if (rowScroll.value != 0 || rowScroll.isScrollInProgress || section.id in HintedSections) return@LaunchedEffect
+            HintedSections.add(section.id)
+            rowScroll.animateScrollTo(hintPx, androidx.compose.animation.core.tween(340, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            rowScroll.animateScrollTo(0, androidx.compose.animation.core.tween(460, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        }
+        val stopScope = rememberCoroutineScope()
         // Tinggi baris = kartu tertinggi (dihitung dari isi, seperti baris grid di tab Menu), bukan perkiraan:
         // tidak ada lagi baris rating/terjual yang terpotong di HP dengan ukuran teks berbeda.
         Row(
             Modifier
                 .fillMaxWidth()
+                .onGloballyPositioned { c ->
+                    val b = c.boundsInWindow()
+                    // Terlihat di area tengah layar (di atas tab bar), bukan sekadar menyentuh tepinya.
+                    inView = b.top < screenHeightPx * 0.72f && b.bottom > screenHeightPx * 0.28f
+                }
+                // Gulir halaman yang masih meluncur dihentikan begitu jari menyentuh baris ini, supaya geser
+                // samping langsung bisa tanpa menunggu luncuran berhenti sendiri.
+                .pointerInput(parentScroll) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        if (parentScroll.isScrollInProgress) {
+                            stopScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                                parentScroll.stopScroll(androidx.compose.foundation.MutatePriority.UserInput)
+                            }
+                        }
+                    }
+                }
                 .horizontalScroll(rowScroll, flingBehavior = com.bnbcemilan.app.ui.components.rememberLenisFling())
                 .padding(horizontal = 16.dp)
                 .height(androidx.compose.foundation.layout.IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            section.products.take(maxItems).forEachIndexed { i, p ->
+            section.products.take(maxItems).forEach { p ->
                 androidx.compose.runtime.key(p.id) {
                     ProductCard(
                         product = p,
                         onOpen = { onOpenProduct(p.id) },
                         onAdd = { onAdd(p.id) },
-                        modifier = Modifier.width(cardWidth).fillMaxHeight().staggerIn(i),
+                        // Tanpa staggerIn: muncul bersama judul lewat transisi AnimatedContent (staggerIn membuat kartu telat dari judul
+                        // dan memotong badge BEST SELLER yang menjorok keluar selama alpha < 1).
+                        modifier = Modifier.width(cardWidth).fillMaxHeight(),
                         compact = true,
                     )
                 }
