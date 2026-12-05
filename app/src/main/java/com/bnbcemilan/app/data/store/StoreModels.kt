@@ -37,6 +37,8 @@ data class StoredOrder(
     val createdAt: Long = 0L,
     val status: String = "Baru",
     val stage: Stage? = null,
+    /** "QRIS" / "Cash" (v20). Null = pesanan lama. Dipakai untuk catatan refund pada pesanan QRIS yang dibatalkan. */
+    val payment: String? = null,
 )
 
 /** Notifikasi dalam app (maks 50, terbaru di depan, id = "<orderId>:<stage>"). */

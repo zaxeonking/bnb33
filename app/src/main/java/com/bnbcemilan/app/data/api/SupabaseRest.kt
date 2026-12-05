@@ -46,6 +46,19 @@ class SupabaseRest(
         return caller.send(builder.build()) { Parsers.statusRows(it, json) }
     }
 
+    /** RPC `cancel_order(p_id)`. Mengembalikan kode hasil ("ok", "expired", "final", "processed", "notfound"). */
+    suspend fun cancelOrder(id: String): String? {
+        val cfg = configProvider()
+        val url = (cfg.url.trim().trimEnd('/') + "/rest/v1/rpc/cancel_order").toHttpUrl()
+        val builder = Request.Builder()
+            .url(url)
+            .header("apikey", cfg.anonKey)
+            .header("Accept", "application/json")
+            .post(Parsers.cancelOrderRequestJson(id).toString().toRequestBody(jsonType))
+        if (cfg.anonKey.startsWith("eyJ")) builder.header("Authorization", "Bearer ${cfg.anonKey}")
+        return caller.send(builder.build()) { Parsers.cancelResult(it, json) }
+    }
+
     companion object {
         const val MAX_IDS = 20
     }

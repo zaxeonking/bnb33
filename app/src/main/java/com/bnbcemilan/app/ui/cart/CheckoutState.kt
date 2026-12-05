@@ -19,6 +19,7 @@ import com.bnbcemilan.app.domain.Checkout
 import com.bnbcemilan.app.domain.Kelas
 import com.bnbcemilan.app.domain.PayMethod
 import com.bnbcemilan.app.domain.PaySummary
+import com.bnbcemilan.app.domain.PendingOrder
 import com.bnbcemilan.app.domain.Payment
 import com.bnbcemilan.app.domain.PickupMethod
 import com.bnbcemilan.app.domain.Receipt
@@ -114,6 +115,11 @@ class CheckoutState(
         private set
     private var proofUri: Uri? = null
     private var proofShrunk = false
+
+    // Id pesanan yang sedang dicoba kirim (v20). Dipakai lagi saat dicoba ulang dengan isi yang sama,
+    // dibuang setelah berhasil atau bila isi pesanan berubah (lihat Checkout.pendingFor).
+    @Volatile
+    private var pending: PendingOrder? = null
 
     // ---- keadaan layar
     var keypadOpen by mutableStateOf(false)
@@ -344,10 +350,16 @@ class CheckoutState(
         val pickupValue = pickup
         val request = Checkout.buildRequest(nameValue, kelasValue, pickupValue, noteValue, lines, total, payment)
 
+        // Id pesanan dari perangkat: kirim ulang dengan isi yang sama tidak membuat pesanan kedua.
+        val attempt = Checkout.pendingFor(pending, request)
+        pending = attempt
+        val outgoing = request.copy(orderId = attempt.id)
+
         submitting = true
         scope.launch {
             try {
-                val result = api.postOrder(request)
+                val result = api.postOrder(outgoing)
+                pending = null
                 onSuccess(result, method, mode, received, nameValue, kelasValue, noteValue, pickupValue, lines, total)
             } catch (e: CancellationException) {
                 submitting = false
@@ -374,7 +386,7 @@ class CheckoutState(
         val summary = Checkout.summarize(method, mode, total, received, result)
 
         // 1) Catat pesanan di perangkat (tab Pesanan memantau statusnya lewat StatusSync).
-        val stored = Checkout.storedOrder(result, nameValue, pickupValue, total, lines, System.currentTimeMillis())
+        val stored = Checkout.storedOrder(result, nameValue, pickupValue, total, lines, System.currentTimeMillis(), method)
         try {
             orderStore.add(stored)
         } catch (e: CancellationException) {
@@ -426,7 +438,9 @@ class CheckoutState(
         when {
             // 413: bukti terlalu besar -> kompres ulang lebih kecil dari foto yang sama (sekali).
             e.httpStatus == 413 && proofUri != null && !proofShrunk -> shrinkProof(e.userMessage)
-            else -> toast(e.userMessage, 4500L)
+            // Koneksi putus -> pesan khusus (pesanan mungkin sudah tersimpan; id sama dipakai saat diulang).
+            // 429 -> toast lebih lama supaya sempat dibaca.
+            else -> toast(Checkout.failureMessage(e), Checkout.failureToastMs(e))
         }
         if (e.httpStatus == 403) emit(CheckoutEvent.ServerLocked) // pada endpoint ini 403 = Night Lock
         if (Checkout.isCatalogChanged(e.code)) {

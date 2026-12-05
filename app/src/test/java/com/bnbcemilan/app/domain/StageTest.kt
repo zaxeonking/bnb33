@@ -43,7 +43,7 @@ class StageTest {
 
     @Test
     fun stageOf_takDikenal_null() {
-        assertNull(StageRules.stageOf("Dibatalkan"))
+        assertNull(StageRules.stageOf("Status tak dikenal"))
         assertNull(StageRules.stageOf(""))
         assertNull(StageRules.stageOf(null))
     }

@@ -205,6 +205,13 @@ fun AppRoot(container: AppContainer) {
         }
     }
 
+    // Item keranjang yang habis/tidak tersedia sudah dibuang saat katalog dimuat; beri tahu pelanggan sekali.
+    LaunchedEffect(container) {
+        container.catalogRepo.cartDropped.collect {
+            toast.show(com.bnbcemilan.app.domain.Checkout.MSG_CART_DROPPED, com.bnbcemilan.app.domain.Checkout.TOAST_MS)
+        }
+    }
+
     // Intro: sekali per proses, dan tidak diputar bila sedang terkunci malam.
     var showIntro by remember { mutableStateOf(!container.introShown && !NightLock.isLocked()) }
     LaunchedEffect(Unit) { container.introShown = true }
@@ -335,6 +342,12 @@ fun AppRoot(container: AppContainer) {
                                 container.api.postReview(orderId, productId, rating, comment)
                                 // Rating produk di katalog berubah di server: muat ulang di latar.
                                 scope.launch { container.catalogRepo.refresh() }
+                            },
+                            onCancelOrder = { id ->
+                                val outcome = container.statusSync.cancel(id)
+                                toast.show(outcome.message, if (outcome.ok) 6000L else 4000L)
+                                // Pesanan batal tidak dipantau lagi: selaraskan WorkManager + pendaftaran FCM.
+                                container.refreshBackground()
                             },
                             bottomSpace = bottomSpace,
                         )

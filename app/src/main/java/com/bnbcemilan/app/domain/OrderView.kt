@@ -16,6 +16,6 @@ object OrderView {
         Stage.PROCESSING -> 1
         Stage.READY -> 2
         Stage.COMPLETED -> 3
-        null -> -1
+        Stage.CANCELLED, null -> -1
     }
 }

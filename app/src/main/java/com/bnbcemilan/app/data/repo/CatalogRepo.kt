@@ -9,9 +9,12 @@ import com.bnbcemilan.app.domain.Catalog
 import com.bnbcemilan.app.domain.model.Category
 import com.bnbcemilan.app.domain.model.Product
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -44,6 +47,13 @@ class CatalogRepo(
     val state: StateFlow<CatalogState> = _state.asStateFlow()
     private val mutex = Mutex()
 
+    /**
+     * Sinyal "ada item keranjang yang habis/tidak tersedia lalu dibuang". Item sudah dibuang & disimpan,
+     * jadi sinyal ini muncul sekali per kejadian (CONFLATED: beberapa kejadian beruntun jadi satu toast).
+     */
+    private val droppedChannel = Channel<Unit>(Channel.CONFLATED)
+    val cartDropped: Flow<Unit> = droppedChannel.receiveAsFlow()
+
     suspend fun refresh() {
         mutex.withLock {
             _state.update { it.copy(refreshing = true) }
@@ -59,7 +69,7 @@ class CatalogRepo(
                     refreshing = false,
                     loadedAt = System.currentTimeMillis(),
                 )
-                cartStore.sanitize(Catalog(data.products))
+                if (cartStore.sanitize(Catalog(data.products)) > 0) droppedChannel.trySend(Unit)
             } catch (e: CancellationException) {
                 _state.update { it.copy(refreshing = false) }
                 throw e

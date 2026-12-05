@@ -40,6 +40,8 @@ data class OrderRequest(
     val subtotal: Long,
     val total: Long,
     val payment: PaymentRequest,
+    /** UUID dibuat di perangkat (v20). Kirim ulang dengan id sama = server menjawab sukses tanpa pesanan kedua. Null = tidak dikirim. */
+    val orderId: String? = null,
 )
 
 data class OrderItemRequest(

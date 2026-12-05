@@ -25,6 +25,7 @@ import com.bnbcemilan.app.ui.components.floating
 import com.bnbcemilan.app.ui.components.staggerIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,6 +60,7 @@ import com.bnbcemilan.app.ui.components.BnbButton
 import com.bnbcemilan.app.ui.components.wrapWidth
 import com.bnbcemilan.app.ui.theme.BnbColors
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 
 /**
  * Tab Pesanan: kartu pesanan lokal (maks 20) dengan stepper tahap, item, total, dan tombol penilaian
@@ -71,12 +73,26 @@ fun OrdersScreen(
     onGoMenu: () -> Unit,
     loadReviews: suspend (String) -> List<OrderReview>,
     submitReview: suspend (String, String, Int, String?) -> Unit,
+    /** Batalkan pesanan (id). AppRoot memanggil server, memperbarui pesanan lokal, dan menampilkan toast. */
+    onCancelOrder: suspend (String) -> Unit,
     bottomSpace: Dp,
     modifier: Modifier = Modifier,
 ) {
     // Ulasan yang sudah ada per pesanan selesai: orderId -> (productId -> ulasan). Menentukan teks tombol.
     val reviewCache = remember { mutableStateMapOf<String, Map<String, OrderReview>>() }
     var reviewing by remember { mutableStateOf<StoredOrder?>(null) }
+    var cancelTarget by remember { mutableStateOf<StoredOrder?>(null) }
+    var cancelling by remember { mutableStateOf(false) }
+
+    // Tombol batal hilang sendiri saat pesanan melewati 3 jam: waktu "sekarang" disegarkan tiap menit.
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000L)
+            now = System.currentTimeMillis()
+        }
+    }
+    val cancelScope = androidx.compose.runtime.rememberCoroutineScope()
 
     val completedIds = orders.filter { it.stage == Stage.COMPLETED }.map { it.id }
     LaunchedEffect(completedIds) {
@@ -117,6 +133,8 @@ fun OrdersScreen(
                     order = order,
                     reviewed = reviewCache[order.id]?.isNotEmpty() == true,
                     onReview = { reviewing = order },
+                    canCancel = StageRules.canCancel(order.stage, order.createdAt, now),
+                    onCancel = { cancelTarget = order },
                     modifier = Modifier.wrapWidth(640.dp).staggerIn(i),
                 )
             }
@@ -128,6 +146,51 @@ fun OrdersScreen(
         onClick = { topScope.launch { listState.animateScrollToItem(0) } },
         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomSpace + 8.dp),
     )
+    }
+
+    cancelTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { if (!cancelling) cancelTarget = null },
+            containerColor = BnbColors.Cream,
+            title = { Text("Batalkan pesanan?", fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "Pesanan ${StageRules.shortId(target.id)} \u00B7 ${Money.formatRp(target.total)}",
+                        fontWeight = FontWeight.SemiBold,
+                        color = BnbColors.Dark,
+                    )
+                    Text("Pesanan yang sudah dibatalkan tidak bisa dikembalikan.", color = BnbColors.Muted)
+                }
+            },
+            confirmButton = {
+                BnbButton(
+                    text = if (cancelling) "Membatalkan\u2026" else "Ya, Batalkan",
+                    onClick = {
+                        if (cancelling) return@BnbButton
+                        cancelling = true
+                        cancelScope.launch {
+                            try {
+                                onCancelOrder(target.id)
+                            } finally {
+                                cancelling = false
+                                cancelTarget = null
+                            }
+                        }
+                    },
+                    enabled = !cancelling,
+                    color = CancelRed,
+                )
+            },
+            dismissButton = {
+                BnbButton(
+                    text = "Tidak, Simpan Pesanan",
+                    onClick = { if (!cancelling) cancelTarget = null },
+                    enabled = !cancelling,
+                    color = BnbColors.Olive,
+                )
+            },
+        )
     }
 
     val target = reviewing
@@ -144,6 +207,8 @@ fun OrdersScreen(
         )
     }
 }
+
+private val CancelRed = Color(0xFFB3261E)
 
 @Composable
 private fun OrdersHeader(modifier: Modifier = Modifier) {
@@ -188,7 +253,14 @@ private fun EmptyOrders(onGoMenu: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun OrderCard(order: StoredOrder, reviewed: Boolean, onReview: () -> Unit, modifier: Modifier = Modifier) {
+private fun OrderCard(
+    order: StoredOrder,
+    reviewed: Boolean,
+    onReview: () -> Unit,
+    canCancel: Boolean,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val shape = RoundedCornerShape(18.dp)
     val stage = order.stage
     Column(
@@ -207,14 +279,18 @@ private fun OrderCard(order: StoredOrder, reviewed: Boolean, onReview: () -> Uni
             StageChip(order)
         }
 
-        if (stage != null) {
+        if (stage != null && stage != Stage.CANCELLED) {
             Stepper(stage, order.pickup)
-        } else {
+        } else if (stage == null) {
             Text(
                 "Status: " + StageRules.stageLabel(null, order.pickup, order.status),
                 fontSize = 13.sp,
                 color = BnbColors.Muted,
             )
+        }
+
+        StageRules.refundNote(order.payment, order.status)?.let { note ->
+            Text(note, fontSize = 12.5.sp, lineHeight = 17.5.sp, color = BnbColors.Muted)
         }
 
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -242,6 +318,19 @@ private fun OrderCard(order: StoredOrder, reviewed: Boolean, onReview: () -> Uni
             Text(Money.formatRp(order.total), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark)
         }
 
+        if (canCancel) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 44.dp)
+                    .border(1.5.dp, CancelRed.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                    .clickable(role = Role.Button, onClick = onCancel),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("Batalkan Pesanan", color = CancelRed, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+            }
+        }
+
         if (stage == Stage.COMPLETED) {
             BnbButton(
                 text = if (reviewed) "Ubah Penilaian" else "Beri Penilaian",
@@ -261,6 +350,7 @@ internal fun StageChip(order: StoredOrder) {
         Stage.PROCESSING -> Color(0xFFFFE9C7) to BnbColors.OrangeDeep
         Stage.READY -> Color(0xFFE6EFD3) to BnbColors.OliveDeep
         Stage.COMPLETED -> BnbColors.OliveDeep to BnbColors.White
+        Stage.CANCELLED -> Color(0xFFF8E3E0) to CancelRed
         null -> Color(0xFFEFEAE0) to BnbColors.Muted
     }
     Text(

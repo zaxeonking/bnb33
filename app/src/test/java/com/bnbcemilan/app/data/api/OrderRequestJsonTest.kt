@@ -52,6 +52,14 @@ class OrderRequestJsonTest {
     }
 
     @Test
+    fun orderId_dikirimBilaAda_dihilangkanBilaNull() {
+        val id = "3f2a9c1e-5b7d-4c11-9a2e-0d4f6b8a1c22"
+        val withId = Parsers.orderRequestJson(order(PaymentRequest.CashExact).copy(orderId = id))
+        assertEquals(id, withId["order_id"]!!.jsonPrimitive.content)
+        assertFalse(Parsers.orderRequestJson(order(PaymentRequest.CashExact)).containsKey("order_id"))
+    }
+
+    @Test
     fun catatanKosong_menjadiNull() {
         assertEquals(JsonNull, Parsers.orderRequestJson(order(PaymentRequest.CashExact, null))["note"])
     }

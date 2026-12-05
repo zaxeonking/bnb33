@@ -1,5 +1,6 @@
 package com.bnbcemilan.app.domain
 
+import com.bnbcemilan.app.data.api.ApiException
 import com.bnbcemilan.app.data.api.OrderItemRequest
 import com.bnbcemilan.app.data.api.OrderRequest
 import com.bnbcemilan.app.data.api.OrderResult
@@ -7,6 +8,7 @@ import com.bnbcemilan.app.data.api.PaymentRequest
 import com.bnbcemilan.app.data.store.StoredOrder
 import com.bnbcemilan.app.data.store.StoredOrderItem
 import com.bnbcemilan.app.domain.model.CartLine
+import java.util.UUID
 
 /** Cara pengambilan. [label] = nilai yang dikirim ke server dan dicetak di struk. */
 enum class PickupMethod(val label: String) {
@@ -36,6 +38,13 @@ data class FormErrors(
     val any: Boolean get() = name || kelas != null || method || cash != null || proof
 }
 
+/**
+ * Id pesanan yang sedang dicoba kirim (v20). [request] = isi pesanan TANPA id; dipakai sebagai pembanding.
+ * Selama isinya sama, id yang sama dipakai lagi, jadi pengiriman ulang (koneksi putus, jawaban terlambat)
+ * tidak membuat pesanan kedua di server.
+ */
+data class PendingOrder(val id: String, val request: OrderRequest)
+
 /** Aturan murni checkout (port validateForm / validatePayment / sendOrder di js/app.js). */
 object Checkout {
     const val MAX_NAME = 60
@@ -53,6 +62,36 @@ object Checkout {
     val CATALOG_CHANGED_CODES: Set<String> = setOf("PRICE_CHANGED", "MENU_CHANGED", "MENU_UNAVAILABLE")
 
     fun isCatalogChanged(code: String?): Boolean = code != null && code in CATALOG_CHANGED_CODES
+
+    /** Kode galat 429 dari server: terlalu banyak pesanan dalam waktu singkat. */
+    const val CODE_RATE_LIMITED = "RATE_LIMITED"
+
+    /** Koneksi putus / waktu habis: pesanan MUNGKIN sudah tersimpan. Aman diulang karena id pesanan sama. */
+    const val MSG_OFFLINE = "Koneksi terputus. Geser untuk memesan lagi; pesananmu tidak akan tercatat dua kali."
+
+    const val TOAST_MS = 4500L
+    const val TOAST_RATE_LIMITED_MS = 6500L
+    const val MSG_CART_DROPPED = "Beberapa menu sudah tidak tersedia dan dihapus dari keranjang."
+
+    fun isRateLimited(e: ApiException): Boolean = e.httpStatus == 429 || e.code == CODE_RATE_LIMITED
+
+    fun isConnectionLost(e: ApiException): Boolean =
+        e.kind == ApiException.Kind.NETWORK || e.kind == ApiException.Kind.TIMEOUT
+
+    /** Pesan galat untuk pengiriman pesanan: pesan khusus bila koneksi putus, selain itu pesan dari server. */
+    fun failureMessage(e: ApiException): String = if (isConnectionLost(e)) MSG_OFFLINE else e.userMessage
+
+    fun failureToastMs(e: ApiException): Long = if (isRateLimited(e)) TOAST_RATE_LIMITED_MS else TOAST_MS
+
+    /** Id baru dibuat bila belum ada pengiriman tertunda atau isi pesanan sudah berubah; selain itu id lama dipakai lagi. */
+    fun pendingFor(
+        pending: PendingOrder?,
+        request: OrderRequest,
+        newId: () -> String = { UUID.randomUUID().toString() },
+    ): PendingOrder {
+        val bare = request.copy(orderId = null)
+        return if (pending != null && pending.request == bare) pending else PendingOrder(newId(), bare)
+    }
 
     fun validate(
         name: String,
@@ -154,6 +193,7 @@ object Checkout {
         localTotal: Long,
         lines: List<CartLine>,
         nowMs: Long,
+        method: PayMethod? = null,
     ): StoredOrder = StoredOrder(
         id = result.id,
         name = name.trim(),
@@ -161,6 +201,11 @@ object Checkout {
         total = if (result.total > 0L) result.total else localTotal,
         items = lines.map { StoredOrderItem(it.product.id, it.baseName, it.variantText.ifEmpty { null }, it.qty) },
         createdAt = nowMs,
+        payment = when (method) {
+            PayMethod.QRIS -> "QRIS"
+            PayMethod.CASH -> "Cash"
+            null -> null
+        },
     )
 
     /** Pilihan pecahan lama tak berlaku bila total berubah (tidak ada lagi di daftar cepat). */

@@ -35,11 +35,14 @@ Request:
   "note": "≤200 | null",
   "items": [{"product_id":"..","name":"..","variant":"..|null","option_id":"..|null","quantity":1,"unit_price":10000,"subtotal":10000}],
   "subtotal": 10000, "total": 10000,
+  "order_id": "uuid (opsional, v20)",
   "payment": {"method":"QRIS","proof":{"data":"<base64 JPEG>"}}
           // atau {"method":"Cash","cash_mode":"exact"}
           // atau {"method":"Cash","cash_mode":"change","cash_received":50000}
 }
 ```
+`order_id` (v20, opsional): UUID dibuat di perangkat. Kirim ulang dengan id sama (koneksi putus, jawaban terlambat) dijawab `200` `{"success":true,"replayed":true,"order":{…}}` tanpa membuat pesanan kedua; bentuk `order` sama. Klien memakai id yang sama selama isi pesanan sama, dan membuangnya setelah sukses atau bila isi berubah. Tanpa `order_id` server tetap berjalan seperti sebelumnya.
+
 Sukses `201`: `{"success":true,"order":{"id":"uuid","total":N,"payment_method":"QRIS|Cash","payment_status":"…","cash_received":N|null,"change_amount":N|null}}`
 
 Kesalahan (`{"error":"…","code":"…"}`):
@@ -50,6 +53,7 @@ Kesalahan (`{"error":"…","code":"…"}`):
 | 409 `PRICE_CHANGED` | Total beda dengan hitungan server | Pesan, **muat ulang katalog**, kembali ke keranjang |
 | 409 `MENU_CHANGED` | Variasi berubah | idem |
 | 409 `MENU_UNAVAILABLE` | Menu habis/hilang | idem |
+| 429 `RATE_LIMITED` | Terlalu banyak pesanan (default 40 / 10 menit per IP, 6 / 10 menit per nama+kelas; header `Retry-After`) | Tampilkan pesan 6,5 dtk; jangan ulang otomatis |
 | 413 | Bukti >2 MB | Pesan; kompres ulang lebih kecil |
 | 502 | Bukti gagal disimpan | Pesan, boleh coba lagi |
 | 503 | QRIS belum siap / status menu tak terperiksa | Pesan |

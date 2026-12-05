@@ -84,6 +84,8 @@ object Parsers {
         })
         put("subtotal", o.subtotal)
         put("total", o.total)
+        // Anti-duplikat (v20): dihilangkan bila null supaya server lama/baru sama-sama aman.
+        o.orderId?.let { put("order_id", it) }
         put("payment", buildJsonObject {
             when (val p = o.payment) {
                 is PaymentRequest.Qris -> {
@@ -115,6 +117,12 @@ object Parsers {
         put("token", token)
         put("order_ids", buildJsonArray { orderIds.forEach { add(JsonPrimitive(it)) } })
     }
+
+    fun cancelOrderRequestJson(id: String): JsonObject = buildJsonObject { put("p_id", id) }
+
+    /** RPC `cancel_order` mengembalikan string JSON: "ok" | "expired" | "final" | "processed" | "notfound". */
+    fun cancelResult(text: String, json: Json = ApiJson.lenient): String? =
+        json.parseToJsonElement(text).asStringOrNull()?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
 
     fun ordersStatusRequestJson(ids: List<String>): JsonObject = buildJsonObject {
         put("p_ids", buildJsonArray { ids.forEach { add(JsonPrimitive(it)) } })

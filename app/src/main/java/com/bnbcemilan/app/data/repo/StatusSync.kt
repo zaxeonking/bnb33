@@ -7,12 +7,17 @@ import com.bnbcemilan.app.data.store.NotifStore
 import com.bnbcemilan.app.data.store.OrderRules
 import com.bnbcemilan.app.data.store.OrderStore
 import com.bnbcemilan.app.data.store.StoredOrder
+import com.bnbcemilan.app.domain.Stage
+import com.bnbcemilan.app.domain.StageRules
 import com.bnbcemilan.app.notify.SystemNotifier
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
+
+/** Hasil pembatalan: [message] siap tampil sebagai toast. */
+data class CancelOutcome(val ok: Boolean, val message: String)
 
 sealed interface SyncResult {
     /** Dilewati: sinkron lain sedang berjalan atau baru saja dimulai. */
@@ -63,6 +68,43 @@ class StatusSync(
             _syncing.value = false
             mutex.unlock()
         }
+    }
+
+    /**
+     * Batalkan pesanan lewat RPC `cancel_order`. Aturan (masih Baru, < 3 jam) dijaga database.
+     * Mengembalikan pesan siap tampil; [ok] true bila benar-benar dibatalkan. Hasil ditolak -> sinkron status terbaru.
+     */
+    suspend fun cancel(orderId: String): CancelOutcome {
+        val code = try {
+            supabase.cancelOrder(orderId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return CancelOutcome(false, StageRules.MSG_CANCEL_OFFLINE)
+        }
+        if (code == "ok") {
+            var payment: String? = null
+            orderStore.update { cur ->
+                cur.map {
+                    if (it.id == orderId) {
+                        payment = it.payment
+                        it.copy(status = "Dibatalkan", stage = Stage.CANCELLED)
+                    } else {
+                        it
+                    }
+                }
+            }
+            return CancelOutcome(true, StageRules.cancelSuccessMessage(payment))
+        }
+        // Server menolak (mis. sudah diproses/selesai): ambil status terbaru agar kartu ikut benar.
+        try {
+            sync()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // diam
+        }
+        return CancelOutcome(false, StageRules.cancelFailureMessage(code))
     }
 
     /** Setelah pesanan dibuat: catat notifikasi awal (hanya di dalam app), lalu sinkron. */

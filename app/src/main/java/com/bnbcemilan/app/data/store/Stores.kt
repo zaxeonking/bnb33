@@ -42,8 +42,19 @@ class CartStore(dataStore: DataStore<Preferences>, json: Json) {
     suspend fun remove(key: String) = update { CartRules.remove(it, key) }
     suspend fun clear() = update { emptyList() }
 
-    /** Buang item yang produknya hilang/habis atau variasinya tak valid (dipanggil setelah katalog dimuat). */
-    suspend fun sanitize(catalog: Catalog) = update { CartRules.sanitize(catalog, it) }
+    /**
+     * Buang item yang produknya hilang/habis atau variasinya tak valid (dipanggil setelah katalog dimuat).
+     * Mengembalikan jumlah baris yang dibuang (0 = tidak ada), untuk pemberitahuan sekali.
+     */
+    suspend fun sanitize(catalog: Catalog): Int {
+        var dropped = 0
+        update { cur ->
+            val next = CartRules.sanitize(catalog, cur)
+            dropped = cur.size - next.size
+            next
+        }
+        return dropped
+    }
 }
 
 /** Riwayat pesanan lokal (maks 20). */
