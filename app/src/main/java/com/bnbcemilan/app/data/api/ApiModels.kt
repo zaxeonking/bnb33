@@ -29,6 +29,14 @@ data class RealtimeConfig(val url: String, val anonKey: String)
 
 data class OrderStatusRow(val id: String, val status: String?, val pickupMethod: String?)
 
+/** Pengumuman umum dari GET /api/notifications (`items`): kind "broadcast" atau "info". */
+data class InboxItem(val id: String, val kind: String, val title: String, val body: String, val createdAt: String?)
+
+/** Notifikasi status pesanan dari GET /api/notifications (`orders`). */
+data class InboxOrderItem(val orderId: String, val stage: String, val title: String, val body: String, val createdAt: String?)
+
+data class InboxResponse(val items: List<InboxItem>, val orders: List<InboxOrderItem>)
+
 /** Isi permintaan POST /api/orders (bentuk persis kontrak di dokumen 05). */
 data class OrderRequest(
     val customerName: String,

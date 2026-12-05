@@ -212,6 +212,11 @@ fun AppRoot(container: AppContainer) {
         }
     }
 
+    // Pengumuman/notifikasi baru dari server (v25) yang masuk saat app terbuka: satu toast berjudul notifikasi itu.
+    LaunchedEffect(container) {
+        container.inboxSync.fresh.collect { title -> toast.show("\uD83D\uDD14 $title", 3500L) }
+    }
+
     // Intro: sekali per proses, dan tidak diputar bila sedang terkunci malam.
     var showIntro by remember { mutableStateOf(!container.introShown && !NightLock.isLocked()) }
     LaunchedEffect(Unit) { container.introShown = true }
@@ -258,7 +263,10 @@ fun AppRoot(container: AppContainer) {
                 AppHeader(
                     greeting = greeting,
                     unreadCount = unread,
-                    onBellClick = { showNotif = true },
+                    onBellClick = {
+                        showNotif = true
+                        scope.launch { container.inboxSync.sync(minGapMs = 3_000L) }
+                    },
                 )
             }
             Box(
@@ -432,8 +440,11 @@ fun AppRoot(container: AppContainer) {
                 nowMs = tick,
                 onOpen = { n ->
                     scope.launch { container.notifStore.markRead(n.id) }
-                    tab = AppTab.ORDERS
-                    showNotif = false
+                    // Pengumuman tidak terkait pesanan: cukup ditandai dibaca, lembar tetap terbuka.
+                    if (!n.isAnnouncement) {
+                        tab = AppTab.ORDERS
+                        showNotif = false
+                    }
                 },
                 onMarkAllRead = { scope.launch { container.notifStore.markAllRead() } },
                 // Tanpa toast: lembar notifikasi menutupi toast; kartu yang hilang sudah jadi tandanya.

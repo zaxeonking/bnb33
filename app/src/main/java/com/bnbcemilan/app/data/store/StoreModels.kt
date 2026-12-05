@@ -41,18 +41,29 @@ data class StoredOrder(
     val payment: String? = null,
 )
 
-/** Notifikasi dalam app (maks 50, terbaru di depan, id = "<orderId>:<stage>"). */
+/**
+ * Notifikasi dalam app (maks [StoreConfig.MAX_NOTIFS], terbaru di depan).
+ * Status pesanan: id = "<orderId>:<stage>". Pengumuman dari server (v25): id = "bc:<uuid>", [orderId] dan [stage]
+ * kosong, [kind] = "broadcast" atau "info".
+ */
 @Serializable
 data class StoredNotif(
     val id: String,
-    val orderId: String,
-    val stage: String,
+    val orderId: String = "",
+    val stage: String = "",
     val title: String,
     val body: String,
     val name: String = "",
     val ts: Long = 0L,
     val read: Boolean = false,
-)
+    val kind: String = "",
+) {
+    /** Pengumuman umum (bukan status pesanan): tidak membuka tab Pesanan saat diketuk. */
+    val isAnnouncement: Boolean get() = orderId.isBlank()
+}
+
+/** Ringkasan hasil [NotifRules.mergeInbox]. */
+data class InboxMerge(val list: List<StoredNotif>, val added: Int, val fresh: Int, val freshTitle: String)
 
 /** Aturan murni untuk daftar pesanan lokal. */
 object OrderRules {
@@ -83,4 +94,38 @@ object NotifRules {
         list.map { if (it.read) it else it.copy(read = true) }
 
     fun unreadCount(list: List<StoredNotif>): Int = list.count { !it.read }
+
+    /**
+     * Gabungkan notifikasi dari server (port `syncInbox`, js/live.js v25). Dilewati bila id sudah ada, sudah
+     * pernah dihapus pengguna ([dismissed]), atau lebih tua dari yang sudah terpangkas (daftar penuh).
+     * Yang berstempel waktu <= [since] (sebelum app pertama dibuka di perangkat ini) masuk sebagai riwayat
+     * (sudah dibaca); sisanya belum dibaca. Hasil terbaru di depan, maks [StoreConfig.MAX_NOTIFS].
+     */
+    fun mergeInbox(
+        list: List<StoredNotif>,
+        incoming: List<StoredNotif>,
+        since: Long,
+        dismissed: Set<String> = emptySet(),
+    ): InboxMerge {
+        val have = list.mapTo(HashSet()) { it.id }
+        val floor = if (list.size >= StoreConfig.MAX_NOTIFS) list.minOf { it.ts } else 0L
+        val merged = list.toMutableList()
+        var added = 0
+        var fresh = 0
+        var freshTitle = ""
+        for (n in incoming) {
+            if (n.id.isBlank() || n.id in have || n.id in dismissed || n.ts < floor) continue
+            have += n.id
+            val read = n.ts <= since
+            merged += n.copy(read = read)
+            added++
+            if (!read) {
+                fresh++
+                if (freshTitle.isEmpty()) freshTitle = n.title
+            }
+        }
+        if (added == 0) return InboxMerge(list, 0, 0, "")
+        val sorted = merged.sortedByDescending { it.ts }   // sortedBy stabil: urutan sisip tetap untuk waktu yang sama
+        return InboxMerge(sorted.take(StoreConfig.MAX_NOTIFS), added, fresh, freshTitle)
+    }
 }

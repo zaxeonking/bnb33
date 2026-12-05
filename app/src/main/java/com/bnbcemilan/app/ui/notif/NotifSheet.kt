@@ -70,7 +70,7 @@ fun NotifSheet(
             Text("Notifikasi", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = BnbColors.OliveDeep)
             if (notifs.isEmpty()) {
                 Text(
-                    "Belum ada notifikasi. Status pesananmu akan muncul di sini.",
+                    "Belum ada notifikasi. Pengumuman dan status pesananmu akan muncul di sini.",
                     color = BnbColors.Muted,
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center,
@@ -171,8 +171,16 @@ private fun SwipeNotif(
                 )
             }
             Text(n.body, fontSize = 13.sp, lineHeight = 19.sp, color = BnbColors.Muted)
+            Text(metaLabel(n), fontSize = 11.5.sp, color = BnbColors.Muted)
         }
     }
 }
 
 private val DeleteRed = Color(0xFFD64545)
+
+/** Label kecil di bawah isi: pengumuman -> "Pengumuman"/"Info"; status pesanan -> nama · #ID (sama dengan web v25). */
+internal fun metaLabel(n: StoredNotif): String {
+    if (n.isAnnouncement) return if (n.kind == "info") "Info" else "Pengumuman"
+    val id = com.bnbcemilan.app.domain.StageRules.shortId(n.orderId)
+    return if (n.name.isNotBlank()) n.name + " \u00B7 " + id else id
+}

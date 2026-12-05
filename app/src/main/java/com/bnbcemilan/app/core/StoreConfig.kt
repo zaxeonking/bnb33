@@ -9,7 +9,9 @@ object StoreConfig {
     const val WHATSAPP_NUMBER = "6287722011556"
 
     const val MAX_ORDERS = 20
-    const val MAX_NOTIFS = 50
+    const val MAX_NOTIFS = 100
+    /** Jeda ambil kotak masuk notifikasi server saat app terlihat (ANN_POLL_MS di web). */
+    const val INBOX_POLL_MS = 60_000L
     const val POLL_MS = 30_000L
     const val ACTIVE_MS = 2L * 24 * 3600 * 1000
 

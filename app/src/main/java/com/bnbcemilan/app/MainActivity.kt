@@ -72,6 +72,14 @@ class MainActivity : ComponentActivity() {
                 launch {
                     container.connectivity.availability().collect {
                         container.statusSync.sync(minGapMs = NETWORK_MIN_GAP_MS)
+                        container.inboxSync.sync(minGapMs = NETWORK_MIN_GAP_MS)
+                    }
+                }
+                // Kotak masuk server (v25): saat app terlihat, lalu tiap 60 dtk (sama dengan web).
+                launch {
+                    while (true) {
+                        container.inboxSync.sync()
+                        delay(StoreConfig.INBOX_POLL_MS)
                     }
                 }
             }

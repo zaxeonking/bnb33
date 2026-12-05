@@ -2,6 +2,7 @@ package com.bnbcemilan.app.push
 
 import com.bnbcemilan.app.data.store.NotifStore
 import com.bnbcemilan.app.data.store.OrderStore
+import com.bnbcemilan.app.data.store.StoredNotif
 import com.bnbcemilan.app.notify.SystemNotifier
 
 /**
@@ -14,6 +15,12 @@ class PushHandler(
     private val notifStore: NotifStore,
     private val notifier: SystemNotifier,
 ) {
+    /** Simpan pengumuman ke daftar notifikasi (id "bc:<uuid>", sama dengan kotak masuk server => tidak dobel). */
+    suspend fun handleBroadcast(p: BroadcastPayload, nowMs: Long = System.currentTimeMillis()): Boolean =
+        notifStore.mergeInbox(
+            listOf(StoredNotif(id = "bc:" + p.notificationId, kind = p.kind, title = p.title, body = p.body, ts = nowMs)),
+        ).added > 0
+
     /** Banyak notifikasi baru yang dibuat (0 bila diabaikan/duplikat). */
     suspend fun handle(p: PushPayload, nowMs: Long = System.currentTimeMillis()): Int {
         val notifs = notifStore.snapshot()

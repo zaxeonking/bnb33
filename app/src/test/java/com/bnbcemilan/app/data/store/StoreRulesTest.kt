@@ -65,11 +65,11 @@ class StoreRulesTest {
     }
 
     @Test
-    fun notif_maks50_terbaruDidepan() {
+    fun notif_maksSeratus_terbaruDidepan() {
         var list = emptyList<StoredNotif>()
-        for (i in 1..60) list = NotifRules.push(list, notif("o$i:PENDING"))
+        for (i in 1..120) list = NotifRules.push(list, notif("o$i:PENDING"))
         assertEquals(StoreConfig.MAX_NOTIFS, list.size)
-        assertEquals("o60:PENDING", list.first().id)
+        assertEquals("o120:PENDING", list.first().id)
     }
 
     @Test

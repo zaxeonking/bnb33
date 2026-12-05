@@ -71,6 +71,17 @@ class BnbApi(
         caller.send(post(url("api/push-subscribe"), body)) { }
     }
 
+    /** Kotak masuk notifikasi server (v25): pengumuman 30 hari + status pesanan milik [orderIds] (maks 20). */
+    suspend fun getNotifications(orderIds: List<String>): InboxResponse {
+        val ids = orderIds.filter { it.isNotBlank() }.distinct().take(MAX_INBOX_ORDERS)
+        val query = if (ids.isEmpty()) emptyMap() else mapOf("orders" to ids.joinToString(","))
+        return caller.send(get(url("api/notifications", query))) { Parsers.inbox(it, json) }
+    }
+
     suspend fun realtimeConfig(): RealtimeConfig =
         caller.send(get(url("api/realtime-config"))) { Parsers.realtimeConfig(it, json) }
+
+    companion object {
+        const val MAX_INBOX_ORDERS = 20
+    }
 }

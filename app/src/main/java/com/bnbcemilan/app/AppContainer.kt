@@ -8,6 +8,7 @@ import com.bnbcemilan.app.data.api.SupabaseRest
 import com.bnbcemilan.app.data.api.TlsCompat
 import com.bnbcemilan.app.data.net.ConnectivityWatcher
 import com.bnbcemilan.app.data.repo.CatalogRepo
+import com.bnbcemilan.app.data.repo.InboxSync
 import com.bnbcemilan.app.data.repo.StatusSync
 import com.bnbcemilan.app.data.store.CartStore
 import com.bnbcemilan.app.data.store.NotifStore
@@ -64,6 +65,8 @@ class AppContainer(context: Context) {
 
     val notifier = SystemNotifier(appContext)
     val statusSync = StatusSync(supabase, orderStore, notifStore, catalogRepo, notifier)
+    /** Kotak masuk notifikasi server (v25): pengumuman + status pesanan yang dipush saat app tertutup. */
+    val inboxSync = InboxSync(api, orderStore, notifStore)
     /** Ulasan langsung dari notifikasi "Pesanan Selesai" (bintang + komentar inline). */
     val notifReviewer = NotifReviewer(api, orderStore, notifStore, catalogRepo, notifier)
     val connectivity = ConnectivityWatcher(appContext)

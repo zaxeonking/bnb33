@@ -41,6 +41,26 @@ data class PushPayload(
     }
 }
 
+/**
+ * Pengumuman dari api/push-broadcast (v25): pesan "notification" + data `type=broadcast`, `kind`, `notification_id`.
+ * Saat app di depan, FCM memanggil onMessageReceived; saat di latar, sistem sendiri yang menampilkan notifikasinya
+ * dan pengumuman masuk lewat [com.bnbcemilan.app.data.repo.InboxSync]. Tanpa `notification_id` tidak bisa
+ * dicegah dobel, jadi diabaikan (kotak masuk server tetap mengambilnya bila tersimpan).
+ */
+data class BroadcastPayload(val notificationId: String, val kind: String, val title: String, val body: String) {
+    companion object {
+        private val UUID = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
+        fun parse(data: Map<String, String>, title: String?, body: String?): BroadcastPayload? {
+            if (data["type"] != "broadcast") return null
+            val id = data["notification_id"]?.trim()?.lowercase()?.takeIf { UUID.matches(it) } ?: return null
+            val t = title?.trim()?.take(80)?.takeIf { it.isNotEmpty() } ?: return null
+            val b = body?.trim()?.take(300)?.takeIf { it.isNotEmpty() } ?: return null
+            return BroadcastPayload(id, if (data["kind"] == "info") "info" else "broadcast", t, b)
+        }
+    }
+}
+
 /** Rencana penerapan satu pesan push, murni (tanpa jaringan/penyimpanan), memakai aturan yang sama dengan sinkron. */
 object PushLogic {
     /**

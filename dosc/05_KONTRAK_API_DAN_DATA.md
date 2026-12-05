@@ -64,6 +64,12 @@ Kesalahan (`{"error":"…","code":"…"}`):
 ## POST `BASE/api/reviews` `{"order_id","product_id","rating":1..5,"comment":"≤500|null"}` → `{"success":true,"review":{…}}`
 Error: 400 rating/komentar, 403 `belum selesai` / `produk tidak ada di pesanan`, 404 pesanan tak ditemukan, 503.
 
+## GET `BASE/api/notifications[?orders=<uuid>,<uuid>,…]` (web v25) → `{"items":[…],"orders":[…]}`
+- `items`: pengumuman umum 30 hari terakhir, maks 30 (publik): `{"id":"uuid","kind":"broadcast"|"info","title":"≤80","body":"≤300","created_at":"ISO"}`.
+- `orders`: notifikasi status pesanan milik id yang diminta (maks 20 id): `{"order_id","stage":"PROCESSING|READY|COMPLETED","title","body","created_at"}`.
+- Tabel belum dibuat (`10_NOTIFICATION_INBOX.sql`) -> `200 {"items":[],"orders":[],"unavailable":true}`. Id lokal: pengumuman `bc:<uuid>`, status `<orderId>:<TAHAP>` (sama dengan yang dibuat app, jadi tidak dobel).
+- Push `api/push-broadcast`: pesan FCM bertipe *notification* (judul/isi) + data `type=broadcast`, `kind`, `notification_id` (bila tersimpan).
+
 ## GET `BASE/api/realtime-config` → `{"url":"https://xxx.supabase.co","anonKey":"…"}`
 Server menolak (500) bila yang terisi kunci rahasia. Klien **wajib menolak** juga bila `anonKey` berawalan `sb_secret_`.
 

@@ -21,6 +21,17 @@ class BnbMessagingService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
+        val container = (application as BnbApp).container
+        val broadcast = BroadcastPayload.parse(message.data, message.notification?.title, message.notification?.body)
+        if (broadcast != null) {
+            PushDiag.put(this, PushDiag.RECEIVED, "pengumuman diterima, kind=${broadcast.kind}")
+            try {
+                runBlocking { container.pushHandler.handleBroadcast(broadcast) }
+            } catch (e: Exception) {
+                // Kotak masuk server mengambilnya pada sinkron berikutnya.
+            }
+            return
+        }
         val payload = PushPayload.parse(message.data)
         PushDiag.put(
             this, PushDiag.RECEIVED,
@@ -28,7 +39,6 @@ class BnbMessagingService : FirebaseMessagingService() {
                 "payload=" + if (payload != null) "valid" else "TIDAK VALID (dibuang)",
         )
         if (payload == null) return
-        val container = (application as BnbApp).container
         try {
             runBlocking { container.pushHandler.handle(payload) }
         } catch (e: Exception) {

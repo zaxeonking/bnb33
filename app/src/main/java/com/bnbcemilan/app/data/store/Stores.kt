@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.bnbcemilan.app.domain.CartRules
@@ -70,8 +71,8 @@ class OrderStore(dataStore: DataStore<Preferences>, json: Json) {
     suspend fun update(transform: (List<StoredOrder>) -> List<StoredOrder>) = store.update(transform)
 }
 
-/** Notifikasi dalam app (maks 50, anti-duplikat per pesanan+tahap). */
-class NotifStore(dataStore: DataStore<Preferences>, json: Json) {
+/** Notifikasi dalam app (maks 100, anti-duplikat per id; status pesanan + pengumuman dari server). */
+class NotifStore(private val dataStore: DataStore<Preferences>, json: Json) {
     private val store = JsonListStore(dataStore, "bnbcemilan_notifs_v1", StoredNotif.serializer(), json)
 
     val notifs: Flow<List<StoredNotif>> = store.flow
@@ -96,8 +97,54 @@ class NotifStore(dataStore: DataStore<Preferences>, json: Json) {
     }
     suspend fun markRead(id: String) = store.update { NotifRules.markRead(it, id) }
     suspend fun markAllRead() = store.update { NotifRules.markAllRead(it) }
-    /** Hapus satu notifikasi (geser kiri/kanan). Tidak muncul lagi: notifikasi hanya dibuat saat tahap pesanan berubah. */
-    suspend fun remove(id: String) = store.update { cur -> cur.filterNot { it.id == id } }
+    /**
+     * Hapus satu notifikasi (geser kiri/kanan). Id dicatat sebagai "sudah dihapus" supaya sinkron kotak masuk
+     * server (v25) tidak memunculkannya lagi.
+     */
+    suspend fun remove(id: String) {
+        store.update { cur -> cur.filterNot { it.id == id } }
+        dataStore.edit { prefs ->
+            val ids = (prefs[dismissedKey] ?: "").split('\n').filter { it.isNotBlank() && it != id } + id
+            prefs[dismissedKey] = ids.takeLast(MAX_DISMISSED).joinToString("\n")
+        }
+    }
+
+    /** Gabungkan notifikasi dari server (lihat [NotifRules.mergeInbox]); mengembalikan ringkasannya. */
+    suspend fun mergeInbox(incoming: List<StoredNotif>): InboxMerge {
+        val since = sinceTs()
+        val dismissed = dismissedIds()
+        var result = InboxMerge(emptyList(), 0, 0, "")
+        store.update { cur ->
+            result = NotifRules.mergeInbox(cur, incoming, since, dismissed)
+            result.list
+        }
+        return result
+    }
+
+    private val dismissedKey = stringPreferencesKey("notif_dismissed_ids")
+    private val sinceKey = longPreferencesKey("notif_inbox_since")
+
+    private suspend fun dismissedIds(): Set<String> =
+        dataStore.data
+            .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+            .map { (it[dismissedKey] ?: "").split('\n').filter { s -> s.isNotBlank() }.toSet() }
+            .first()
+
+    /** Waktu app pertama kali menyinkronkan kotak masuk di perangkat ini (diisi sekali). Yang lebih lama = riwayat. */
+    private suspend fun sinceTs(): Long {
+        val existing = dataStore.data
+            .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+            .map { it[sinceKey] ?: 0L }
+            .first()
+        if (existing > 0L) return existing
+        val now = System.currentTimeMillis()
+        dataStore.edit { if ((it[sinceKey] ?: 0L) == 0L) it[sinceKey] = now }
+        return now
+    }
+
+    private companion object {
+        const val MAX_DISMISSED = 300
+    }
 }
 
 /** Preferensi kecil. Flag intro "sudah tampil" sengaja TIDAK disimpan (per proses, seperti web). */

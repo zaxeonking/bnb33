@@ -20,6 +20,9 @@ import com.bnbcemilan.app.ui.nav.AppTab
 
 object NotifChannels {
     const val ORDER_STATUS = "order_status"
+
+    /** Pengumuman dari penjual (push broadcast bertipe "notification", ditampilkan sistem saat app di latar). */
+    const val ANNOUNCEMENT = "announcements"
 }
 
 /** Kapan izin POST_NOTIFICATIONS diminta: Android 13+, belum diizinkan, dan belum pernah ditanya. */
@@ -47,6 +50,11 @@ class SystemNotifier(context: Context) {
             .setDescription("Pemberitahuan saat status pesananmu berubah.")
             .build()
         NotificationManagerCompat.from(appContext).createNotificationChannel(channel)
+        val announce = NotificationChannelCompat.Builder(NotifChannels.ANNOUNCEMENT, NotificationManagerCompat.IMPORTANCE_HIGH)
+            .setName("Pengumuman")
+            .setDescription("Pengumuman dan info dari BnB Cemilan.")
+            .build()
+        NotificationManagerCompat.from(appContext).createNotificationChannel(announce)
     }
 
     /** false bila izin ditolak (Android 13+) atau notifikasi app dimatikan di pengaturan. */

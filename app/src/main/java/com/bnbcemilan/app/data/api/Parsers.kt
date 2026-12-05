@@ -63,6 +63,33 @@ object Parsers {
             OrderStatusRow(id, r["status"].asStringOrNull(), r["pickup_method"].asStringOrNull())
         }
 
+    /** Respons GET /api/notifications (v25). Baris tak lengkap dilewati; bidang `items`/`orders` hilang = kosong. */
+    fun inbox(text: String, json: Json = ApiJson.lenient): InboxResponse {
+        val r = root(text, json)
+        val items = r["items"].objects().mapNotNull { o ->
+            val id = o["id"].asStringOrNull()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            InboxItem(
+                id = id,
+                kind = if (o["kind"].asStringOrNull() == "info") "info" else "broadcast",
+                title = o["title"].asStringOrNull().orEmpty(),
+                body = o["body"].asStringOrNull().orEmpty(),
+                createdAt = o["created_at"].asStringOrNull(),
+            )
+        }
+        val orders = r["orders"].objects().mapNotNull { o ->
+            val oid = o["order_id"].asStringOrNull()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val stage = o["stage"].asStringOrNull()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            InboxOrderItem(
+                orderId = oid,
+                stage = stage,
+                title = o["title"].asStringOrNull().orEmpty(),
+                body = o["body"].asStringOrNull().orEmpty(),
+                createdAt = o["created_at"].asStringOrNull(),
+            )
+        }
+        return InboxResponse(items, orders)
+    }
+
     /** Body POST /api/orders. Bidang tak berlaku DIHILANGKAN (bukan null) sesuai kontrak. */
     fun orderRequestJson(o: OrderRequest): JsonObject = buildJsonObject {
         put("customer_name", o.customerName)

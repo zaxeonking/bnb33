@@ -13,6 +13,7 @@ Tanpa langkah di bawah, app tetap jalan dan hanya memakai WorkManager.
 - `api/push-subscribe.js` — app mendaftarkan token + id pesanan aktif.
 - `api/push-send.js` — dipanggil Supabase Webhook, mengirim push lewat FCM HTTP v1 (tanpa paket npm).
 - `07_FCM_PUSH.sql` — tabel `fcm_tokens` (hanya bisa diakses server).
+- `10_NOTIFICATION_INBOX.sql` (web v25) — tabel `app_notifications`: riwayat pengumuman + status pesanan untuk menu Notifikasi. Tanpa ini app tetap jalan (daftar dari server kosong).
 
 Pesan push **tidak memuat nama/kelas**: hanya id pesanan acak, tahap, teks status, dan cara pengambilan.
 

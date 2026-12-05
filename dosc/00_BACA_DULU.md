@@ -5,7 +5,7 @@ Isi zip ini **hanya catatan rencana** (belum ada kode). Kode ditulis per fase di
 ## Target
 - Bahasa: **Kotlin** penuh, UI **Jetpack Compose** (tanpa WebView).
 - Android **6.0 (API 23)** sampai **16 (API 36)** dan seterusnya.
-- Fungsi & tampilan sama dengan website v16 (`bnb_33-v16.zip`), plus hal-hal native (notifikasi sistem, photo picker, dsb).
+- Fungsi & tampilan sama dengan website v26 (`bnb_33-v26.zip`; selaras bertahap dari v16), plus hal-hal native (notifikasi sistem, photo picker, dsb).
 - Backend **tidak diubah**: Vercel `/api/*` + Supabase tetap dipakai. Admin web (`bnb-cemilan-admin`) tidak tersentuh.
 
 ## Cara kerja kita
