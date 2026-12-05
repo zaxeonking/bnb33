@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.width
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,10 +71,10 @@ import com.bnbcemilan.app.ui.icons.BnbIcons
 /** Label versi di Profil: "v" + versionName dari app/build.gradle.kts; build = versionCode dari CI, jadi laporan bug bisa dicocokkan ke APK-nya. */
 private val APP_VERSION = "v${BuildConfig.VERSION_NAME}"
 
-private data class Dev(val name: String, val kelas: String, val color: Color)
+private data class Dev(val name: String, val kelas: String, val color: Color, @DrawableRes val photo: Int)
 
-private val Anra = Dev("Anra", "X-E4", DevPalette.Olive)
-private val Aziz = Dev("Aziz", "X-E7", DevPalette.Accent)
+private val Anra = Dev("Anra", "X-E4", DevPalette.Olive, R.drawable.dev_anra)
+private val Aziz = Dev("Aziz", "X-E7", DevPalette.Accent, R.drawable.dev_aziz)
 
 private val CardSoft = Color(0xFFF3F2EC)
 private val Hairline = Color(0xFFE6E2D6)
@@ -243,7 +244,7 @@ private fun SectionTitle(icon: ImageVector, title: String, iconBackground: Color
     }
 }
 
-/** Satu kartu pengembang: avatar inisial (bertumpuk bila lebih dari satu) dengan lencana ikon peran, peran, nama, kelas. */
+/** Satu kartu pengembang: foto bulat besar (bertumpuk bila lebih dari satu) dengan lencana ikon peran di bawahnya, peran, nama, kelas. */
 @Composable
 private fun DevCard(index: Int, role: String, roleIcon: ImageVector, badgeIcon: ImageVector, devs: List<Dev>) {
     val shape = RoundedCornerShape(20.dp)
@@ -257,34 +258,38 @@ private fun DevCard(index: Int, role: String, roleIcon: ImageVector, badgeIcon: 
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val avatar = 52.dp
-        val overlap = 16.dp
-        Box(Modifier.width(88.dp).height(avatar + 8.dp)) {
+        // Foto besar; lencana peran (web / Android / desain) di BAWAH foto, menimpa tepi bawahnya di tengah.
+        val avatar = 72.dp
+        val overlap = 24.dp
+        val badge = 32.dp
+        val groupWidth = avatar + (avatar - overlap) * (devs.size - 1)
+        Box(Modifier.width(groupWidth).height(avatar + badge / 2)) {
             devs.forEachIndexed { i, dev ->
-                Box(
-                    Modifier
+                Image(
+                    painter = painterResource(dev.photo),
+                    contentDescription = "Foto ${dev.name}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
                         .offset(x = (avatar - overlap) * i)
                         .size(avatar)
+                        .clip(CircleShape)
                         .background(dev.color, CircleShape)
-                        .border(2.dp, DevPalette.Surface, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(dev.name.first().uppercase(), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                }
+                        .border(2.5.dp, DevPalette.Surface, CircleShape),
+                )
             }
             Box(
                 Modifier
-                    .align(Alignment.BottomEnd)
-                    .offset(x = (-2).dp)
-                    .size(26.dp)
-                    .shadow(2.dp, CircleShape)
-                    .background(DevPalette.Surface, CircleShape),
+                    .align(Alignment.BottomCenter)
+                    .size(badge)
+                    .shadow(3.dp, CircleShape)
+                    .background(DevPalette.Surface, CircleShape)
+                    .border(1.dp, Hairline, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(badgeIcon, contentDescription = null, tint = DevPalette.Text.copy(alpha = 0.85f), modifier = Modifier.size(15.dp))
+                Icon(badgeIcon, contentDescription = null, tint = DevPalette.Olive, modifier = Modifier.size(19.dp))
             }
         }
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Icon(roleIcon, contentDescription = null, tint = DevPalette.Olive, modifier = Modifier.size(14.dp))
