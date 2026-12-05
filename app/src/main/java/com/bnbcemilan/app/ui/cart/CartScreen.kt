@@ -1,5 +1,7 @@
 package com.bnbcemilan.app.ui.cart
 
+import com.bnbcemilan.app.ui.components.BnbDialogText
+import com.bnbcemilan.app.ui.components.BnbDialog
 import com.bnbcemilan.app.ui.components.popIn
 
 import androidx.compose.animation.animateContentSize
@@ -16,8 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import android.app.Activity
 import android.content.Context
@@ -160,18 +160,17 @@ fun CartScreen(
     }
 
     if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            containerColor = BnbColors.White,
-            title = { Text("Kosongkan keranjang?", fontWeight = FontWeight.Bold, color = BnbColors.OliveDeep) },
-            text = { Text("Semua item di keranjang akan dihapus.", color = BnbColors.Muted) },
-            confirmButton = {
-                TextButton(onClick = { confirmClear = false; onClear() }) { Text("Kosongkan", color = ErrorRed, fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text("Batal", color = BnbColors.Dark) }
-            },
-        )
+        BnbDialog(
+            title = "Kosongkan keranjang?",
+            icon = BnbIcons.Trash,
+            accent = ErrorRed,
+            confirmText = "Kosongkan",
+            onConfirm = { confirmClear = false; onClear() },
+            dismissText = "Batal",
+            onDismiss = { confirmClear = false },
+        ) {
+            BnbDialogText("Semua item di keranjang akan dihapus.")
+        }
     }
 
     Column(modifier.fillMaxSize().imePadding()) {

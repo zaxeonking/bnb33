@@ -44,6 +44,13 @@ object StageRules {
     fun refundNote(payment: String?, status: String?): String? =
         if (payment == "QRIS" && isCancelled(status)) REFUND_NOTE else null
 
+    /** Pesan WhatsApp ke admin untuk pengembalian dana pesanan QRIS yang dibatalkan (web v27). */
+    fun refundMessage(orderId: String, total: Long): String =
+        "Halo Admin BnB Cemilan, saya ingin mengajukan pengembalian dana.\n" +
+            "Pesanan: ${shortId(orderId)}\n" +
+            "Total: ${com.bnbcemilan.app.core.Money.formatRp(total)}\n" +
+            "Pembayaran: QRIS (pesanan dibatalkan)"
+
     fun copyFor(stage: Stage?, pickup: String?): StageCopy? = when (stage) {
         Stage.PENDING -> StageCopy("Menunggu Konfirmasi", "Pesananmu sedang menunggu konfirmasi.")
         Stage.PROCESSING -> StageCopy("Pesanan Diproses", "Pesananmu sedang disiapkan oleh tim BnB Cemilan.")

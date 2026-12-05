@@ -1,9 +1,9 @@
 package com.bnbcemilan.app.ui.home
 
-/** Isi halaman Kebijakan & Privasi. Salinan HTML-nya ada di legal/kebijakan-privasi.html (untuk URL Play Console); ubah keduanya bersamaan. */
+/** Isi halaman Kebijakan & Privasi. Salinan webnya ada di legal/kebijakan-privasi/ (index.html, css/, js/) (untuk URL Play Console); ubah keduanya bersamaan. */
 internal data class PolicySection(val title: String, val paragraphs: List<String> = emptyList(), val bullets: List<String> = emptyList())
 
-internal const val POLICY_UPDATED = "3 Desember 2026"
+internal const val POLICY_UPDATED = "5 Desember 2026"
 internal const val POLICY_INTRO = "BnB Cemilan adalah aplikasi pemesanan jajanan untuk siswa dan warga SMAN 33 Jakarta. Halaman ini menjelaskan data apa yang kami pakai dan untuk apa."
 
 internal val PolicySections = listOf(
@@ -15,6 +15,7 @@ internal val PolicySections = listOf(
             "Pembayaran: metode (QRIS atau Cash). Untuk QRIS, foto bukti bayar yang kamu unggah. Untuk Cash, nominal uang yang kamu berikan.",
             "Ulasan: bintang dan komentar yang kamu kirim untuk menu.",
             "Token notifikasi perangkat (FCM) beserta ID pesanan yang sedang berjalan, supaya status pesanan bisa dikirim ke HP kamu.",
+            "Riwayat notifikasi: pengumuman dan status pesanan (tanpa nama) dicatat di server dan diambil aplikasi memakai ID pesananmu, supaya muncul di menu Notifikasi walau aplikasi sedang tertutup.",
         ),
     ),
     PolicySection(

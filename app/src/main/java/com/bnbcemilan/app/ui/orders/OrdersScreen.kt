@@ -1,5 +1,7 @@
 package com.bnbcemilan.app.ui.orders
 
+import com.bnbcemilan.app.ui.components.BnbDialogText
+import com.bnbcemilan.app.ui.components.BnbDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,7 +27,6 @@ import com.bnbcemilan.app.ui.components.floating
 import com.bnbcemilan.app.ui.components.staggerIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -149,48 +150,31 @@ fun OrdersScreen(
     }
 
     cancelTarget?.let { target ->
-        AlertDialog(
-            onDismissRequest = { if (!cancelling) cancelTarget = null },
-            containerColor = BnbColors.Cream,
-            title = { Text("Batalkan pesanan?", fontWeight = FontWeight.ExtraBold, color = BnbColors.Dark) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        "Pesanan ${StageRules.shortId(target.id)} \u00B7 ${Money.formatRp(target.total)}",
-                        fontWeight = FontWeight.SemiBold,
-                        color = BnbColors.Dark,
-                    )
-                    Text("Pesanan yang sudah dibatalkan tidak bisa dikembalikan.", color = BnbColors.Muted)
+        BnbDialog(
+            title = "Batalkan pesanan?",
+            icon = BnbIcons.Trash,
+            accent = CancelRed,
+            busy = cancelling,
+            confirmText = if (cancelling) "Membatalkan\u2026" else "Ya, Batalkan",
+            onConfirm = {
+                if (!cancelling) {
+                    cancelling = true
+                    cancelScope.launch {
+                        try {
+                            onCancelOrder(target.id)
+                        } finally {
+                            cancelling = false
+                            cancelTarget = null
+                        }
+                    }
                 }
             },
-            confirmButton = {
-                BnbButton(
-                    text = if (cancelling) "Membatalkan\u2026" else "Ya, Batalkan",
-                    onClick = {
-                        if (cancelling) return@BnbButton
-                        cancelling = true
-                        cancelScope.launch {
-                            try {
-                                onCancelOrder(target.id)
-                            } finally {
-                                cancelling = false
-                                cancelTarget = null
-                            }
-                        }
-                    },
-                    enabled = !cancelling,
-                    color = CancelRed,
-                )
-            },
-            dismissButton = {
-                BnbButton(
-                    text = "Tidak, Simpan Pesanan",
-                    onClick = { if (!cancelling) cancelTarget = null },
-                    enabled = !cancelling,
-                    color = BnbColors.Olive,
-                )
-            },
-        )
+            dismissText = "Tidak, Simpan Pesanan",
+            onDismiss = { cancelTarget = null },
+        ) {
+            BnbDialogText("Pesanan ${StageRules.shortId(target.id)} \u00B7 ${Money.formatRp(target.total)}", strong = true)
+            BnbDialogText("Pesanan yang sudah dibatalkan tidak bisa dikembalikan.")
+        }
     }
 
     val target = reviewing
@@ -291,6 +275,7 @@ private fun OrderCard(
 
         StageRules.refundNote(order.payment, order.status)?.let { note ->
             Text(note, fontSize = 12.5.sp, lineHeight = 17.5.sp, color = BnbColors.Muted)
+            RefundWhatsAppButton(order)
         }
 
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -349,7 +334,7 @@ internal fun StageChip(order: StoredOrder) {
         Stage.PENDING -> Color(0xFFFFF4E0) to BnbColors.OrangeDeep
         Stage.PROCESSING -> Color(0xFFFFE9C7) to BnbColors.OrangeDeep
         Stage.READY -> Color(0xFFE6EFD3) to BnbColors.OliveDeep
-        Stage.COMPLETED -> BnbColors.OliveDeep to BnbColors.White
+        Stage.COMPLETED -> BnbColors.Olive.copy(alpha = 0.22f) to BnbColors.OliveDeep
         Stage.CANCELLED -> Color(0xFFF8E3E0) to CancelRed
         null -> Color(0xFFEFEAE0) to BnbColors.Muted
     }
@@ -427,5 +412,28 @@ private fun Stepper(stage: Stage, pickup: String?) {
                 )
             }
         }
+    }
+}
+
+/** Tombol "Chat Admin (Refund)" (web v27): membuka WhatsApp admin dengan pesan berisi id pesanan + total. Warna ikut tema app (Olive), bukan hijau WhatsApp. */
+@Composable
+private fun RefundWhatsAppButton(order: StoredOrder) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Row(
+        Modifier
+            .defaultMinSize(minHeight = 44.dp)
+            .background(BnbColors.Olive, RoundedCornerShape(999.dp))
+            .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                val url = com.bnbcemilan.app.domain.Receipt.whatsappUrl(StageRules.refundMessage(order.id, order.total))
+                if (!com.bnbcemilan.app.ui.components.Links.open(context, url)) {
+                    android.widget.Toast.makeText(context, "Tidak ada aplikasi yang bisa membuka tautan ini.", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(BnbIcons.WhatsApp, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+        Text("Chat Admin (Refund)", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
     }
 }

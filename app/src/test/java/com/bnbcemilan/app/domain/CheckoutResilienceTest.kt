@@ -136,4 +136,14 @@ class CheckoutResilienceTest {
         assertNull(StageRules.refundNote("QRIS", "Diproses"))
         assertNull(StageRules.refundNote("QRIS", null))
     }
+
+    @Test
+    fun pesanRefundWhatsApp_memuatIdDanTotal() {
+        val msg = StageRules.refundMessage("3f2a9c1e-1111-4222-8333-444455556666", 16_000L)
+        assertEquals(
+            "Halo Admin BnB Cemilan, saya ingin mengajukan pengembalian dana.\n" +
+                "Pesanan: #3F2A9C\nTotal: Rp16.000\nPembayaran: QRIS (pesanan dibatalkan)",
+            msg,
+        )
+    }
 }
