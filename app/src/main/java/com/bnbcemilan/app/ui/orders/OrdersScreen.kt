@@ -263,8 +263,17 @@ private fun OrderCard(
             StageChip(order)
         }
 
-        if (stage != null && stage != Stage.CANCELLED) {
-            Stepper(stage, order.pickup)
+        val qrisCancel = StageRules.isQrisCancel(order.payment, order.status, order.refund) && stage == Stage.CANCELLED
+        val refunded = qrisCancel && order.refund == StageRules.REFUND_DONE
+        if (qrisCancel) {
+            // v28: Pesanan -> Dibatalkan -> Refund -> Selesai. Langkah "Refund" aktif sampai admin menandai sudah direfund.
+            Stepper(
+                labels = OrderView.REFUND_STEPS,
+                current = if (refunded) OrderView.REFUND_STEPS.lastIndex else OrderView.REFUND_PENDING_INDEX,
+                allDone = refunded,
+            )
+        } else if (stage != null && stage != Stage.CANCELLED) {
+            Stepper(OrderView.stepLabels(order.pickup), OrderView.stepIndex(stage), allDone = stage == Stage.COMPLETED)
         } else if (stage == null) {
             Text(
                 "Status: " + StageRules.stageLabel(null, order.pickup, order.status),
@@ -273,9 +282,9 @@ private fun OrderCard(
             )
         }
 
-        StageRules.refundNote(order.payment, order.status)?.let { note ->
+        StageRules.refundNote(order.payment, order.status, order.refund)?.let { note ->
             Text(note, fontSize = 12.5.sp, lineHeight = 17.5.sp, color = BnbColors.Muted)
-            RefundWhatsAppButton(order)
+            if (!refunded) RefundWhatsAppButton(order)   // hilang otomatis setelah admin menandai sudah direfund
         }
 
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -351,10 +360,7 @@ internal fun StageChip(order: StoredOrder) {
 
 /** Stepper 4 tahap: garis penghubung + titik (centang untuk yang terlewati, oranye untuk yang sedang berjalan). */
 @Composable
-private fun Stepper(stage: Stage, pickup: String?) {
-    val labels = OrderView.stepLabels(pickup)
-    val current = OrderView.stepIndex(stage)
-    val allDone = stage == Stage.COMPLETED
+private fun Stepper(labels: List<String>, current: Int, allDone: Boolean) {
     val summary = "Tahap pesanan: ${labels[current]}, langkah ${current + 1} dari ${labels.size}"
     Row(
         Modifier

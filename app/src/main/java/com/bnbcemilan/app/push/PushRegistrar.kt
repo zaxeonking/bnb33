@@ -50,7 +50,7 @@ class PushRegistrar(
             return
         }
         try {
-            val ids = OrderRules.active(orderStore.snapshot(), System.currentTimeMillis())
+            val ids = OrderRules.watched(orderStore.snapshot(), System.currentTimeMillis())
                 .take(MAX_IDS)
                 .map { it.id }
                 .sorted()

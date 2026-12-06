@@ -18,7 +18,7 @@ object StatusLogic {
     fun notifId(orderId: String, stage: Stage): String = "$orderId:${stage.name}"
 
     fun notifFor(order: StoredOrder, stage: Stage, pickup: String?, nowMs: Long): StoredNotif? {
-        val copy = StageRules.copyFor(stage, pickup) ?: return null
+        val copy = StageRules.copyFor(stage, pickup, order.payment) ?: return null
         return StoredNotif(
             id = notifId(order.id, stage),
             orderId = order.id,
@@ -30,6 +30,47 @@ object StatusLogic {
             read = false,
         )
     }
+
+    /** Notifikasi "Refund Selesai" (v28+); id sama dengan kotak masuk server dan push, jadi tidak dobel. */
+    fun refundNotif(order: StoredOrder, nowMs: Long): StoredNotif = StoredNotif(
+        id = notifId(order.id, StageRules.REFUND_STAGE),
+        orderId = order.id,
+        stage = StageRules.REFUND_STAGE,
+        title = StageRules.REFUND_DONE_COPY.title,
+        body = StageRules.REFUND_DONE_COPY.body,
+        name = order.name,
+        ts = nowMs,
+        read = false,
+    )
+
+    /** Notifikasi "Pembayaran Ditolak" (hanya lewat push/kotak masuk server; id sama, jadi tidak dobel). */
+    fun paymentRejectedNotif(order: StoredOrder, nowMs: Long): StoredNotif = StoredNotif(
+        id = notifId(order.id, StageRules.PAYMENT_REJECTED_STAGE),
+        orderId = order.id,
+        stage = StageRules.PAYMENT_REJECTED_STAGE,
+        title = StageRules.PAYMENT_REJECTED_COPY.title,
+        body = StageRules.PAYMENT_REJECTED_COPY.body,
+        name = order.name,
+        ts = nowMs,
+        read = false,
+    )
+
+    /** Pengingat menilai (sekali per pesanan). */
+    fun rateReminderNotif(order: StoredOrder, nowMs: Long): StoredNotif {
+        val copy = StageRules.rateReminderCopy(StageRules.shortId(order.id))
+        return StoredNotif(
+            id = notifId(order.id, StageRules.RATE_REMINDER_STAGE),
+            orderId = order.id,
+            stage = StageRules.RATE_REMINDER_STAGE,
+            title = copy.title,
+            body = copy.body,
+            name = order.name,
+            ts = nowMs,
+            read = false,
+        )
+    }
+
+    fun notifId(orderId: String, stage: String): String = "$orderId:$stage"
 
     /** Notifikasi awal \"Menunggu Konfirmasi\" saat pesanan berhasil dibuat. */
     fun initialNotif(order: StoredOrder, nowMs: Long): StoredNotif? =
@@ -57,6 +98,8 @@ object StatusLogic {
                 status = row.status?.takeIf { it.isNotBlank() } ?: o.status,
                 stage = stage,
                 pickup = pickup,
+                refund = row.refund ?: o.refund,
+                completedAt = if (stage == Stage.COMPLETED && o.stage != Stage.COMPLETED) nowMs else o.completedAt,
             )
             if (stage != null && stage != o.stage) {
                 val id = notifId(o.id, stage)
@@ -64,6 +107,11 @@ object StatusLogic {
                     notifFor(o, stage, pickup, nowMs)?.let { created += it }
                 }
                 if (stage == Stage.COMPLETED) completed = true
+            }
+            // Refund baru ditandai selesai oleh admin: satu notifikasi per pesanan (anti-duplikat lewat id).
+            if (row.refund == StageRules.REFUND_DONE && o.refund != StageRules.REFUND_DONE) {
+                val id = notifId(o.id, StageRules.REFUND_STAGE)
+                if (notifs.none { it.id == id } && created.none { it.id == id }) created += refundNotif(o, nowMs)
             }
             next
         }

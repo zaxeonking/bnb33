@@ -60,7 +60,13 @@ object Parsers {
     fun statusRows(text: String, json: Json = ApiJson.lenient): List<OrderStatusRow> =
         json.parseToJsonElement(text).objects().mapNotNull { r ->
             val id = r["id"].asStringOrNull()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            OrderStatusRow(id, r["status"].asStringOrNull(), r["pickup_method"].asStringOrNull())
+            // v28: `refund_state` ada di respons -> null berarti tidak ada refund (REFUND_NONE); kunci tidak ada -> tidak diketahui (null).
+            val refund = if (r.containsKey("refund_state")) {
+                r["refund_state"].asStringOrNull()?.takeIf { it.isNotBlank() } ?: com.bnbcemilan.app.domain.StageRules.REFUND_NONE
+            } else {
+                null
+            }
+            OrderStatusRow(id, r["status"].asStringOrNull(), r["pickup_method"].asStringOrNull(), refund)
         }
 
     /** Respons GET /api/notifications (v25). Baris tak lengkap dilewati; bidang `items`/`orders` hilang = kosong. */

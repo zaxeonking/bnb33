@@ -27,7 +27,11 @@ data class OrderReview(val productId: String, val rating: Int, val comment: Stri
 
 data class RealtimeConfig(val url: String, val anonKey: String)
 
-data class OrderStatusRow(val id: String, val status: String?, val pickupMethod: String?)
+/**
+ * [refund]: null = server tidak mengirim `refund_state` (SQL 11 belum dijalankan / push). Selain itu
+ * [com.bnbcemilan.app.domain.StageRules.REFUND_NONE], "Perlu Refund" atau "Sudah Direfund".
+ */
+data class OrderStatusRow(val id: String, val status: String?, val pickupMethod: String?, val refund: String? = null)
 
 /** Pengumuman umum dari GET /api/notifications (`items`): kind "broadcast" atau "info". */
 data class InboxItem(val id: String, val kind: String, val title: String, val body: String, val createdAt: String?)

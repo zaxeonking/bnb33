@@ -64,7 +64,9 @@ class AppContainer(context: Context) {
     val updateChecker = UpdateChecker(httpClient, BuildConfig.GITHUB_REPO, BuildConfig.VERSION_CODE)
 
     val notifier = SystemNotifier(appContext)
-    val statusSync = StatusSync(supabase, orderStore, notifStore, catalogRepo, notifier)
+    /** Pengingat menilai 24 jam setelah pesanan Selesai (sekali, hanya bila belum dinilai). */
+    val ratingReminder = com.bnbcemilan.app.push.RatingReminder(appContext)
+    val statusSync = StatusSync(supabase, orderStore, notifStore, catalogRepo, notifier, ratingReminder)
     /** Kotak masuk notifikasi server (v25): pengumuman + status pesanan yang dipush saat app tertutup. */
     val inboxSync = InboxSync(api, orderStore, notifStore)
     /** Ulasan langsung dari notifikasi "Pesanan Selesai" (bintang + komentar inline). */
@@ -73,7 +75,7 @@ class AppContainer(context: Context) {
 
     // Fase 8: notifikasi saat app ditutup. FCM = jalur cepat (push dari server), WorkManager = jaring pengaman.
     val pushRegistrar = PushRegistrar(appContext, api, orderStore, prefStore)
-    val pushHandler = PushHandler(orderStore, notifStore, notifier)
+    val pushHandler = PushHandler(orderStore, notifStore, notifier, ratingReminder)
     val backgroundSync = BackgroundSync(appContext, orderStore)
 
     /**
@@ -83,6 +85,7 @@ class AppContainer(context: Context) {
     fun refreshBackground(force: Boolean = false) {
         appScope.launch {
             backgroundSync.refresh()
+            ratingReminder.scheduleAll(orderStore.snapshot())
             // force = true saat app dibuka: daftarkan ulang token ke server walau tanda lokal tak berubah,
             // supaya baris token yang sempat terhapus di server (token basi dibersihkan otomatis) pulih sendiri.
             pushRegistrar.sync(force = force)

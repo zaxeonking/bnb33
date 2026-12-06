@@ -39,6 +39,15 @@ data class StoredOrder(
     val stage: Stage? = null,
     /** "QRIS" / "Cash" (v20). Null = pesanan lama. Dipakai untuk catatan refund pada pesanan QRIS yang dibatalkan. */
     val payment: String? = null,
+    /**
+     * Status refund dari server (v28). Null = belum diketahui; selain itu "none" (tidak ada dana yang perlu
+     * dikembalikan), "Perlu Refund" atau "Sudah Direfund". Lihat [StageRules.REFUND_NONE].
+     */
+    val refund: String? = null,
+    /** Waktu app mengetahui pesanan Selesai (ms). 0 = tidak diketahui (pesanan lama): tanpa pengingat menilai. */
+    val completedAt: Long = 0L,
+    /** Pengingat menilai sudah dikirim (atau tidak perlu lagi). Hanya sekali per pesanan. */
+    val rateReminded: Boolean = false,
 )
 
 /**
@@ -78,6 +87,13 @@ object OrderRules {
     /** Pesanan aktif = belum selesai dan umur < 2 hari: hanya ini yang dipantau. */
     fun active(list: List<StoredOrder>, nowMs: Long): List<StoredOrder> =
         list.filter { StageRules.isActive(it.stage, it.createdAt, nowMs) }
+
+    /** Dipantau sinkron: pesanan aktif + pesanan QRIS dibatalkan yang refund-nya belum selesai (maks. 30 hari, v28). */
+    fun watched(list: List<StoredOrder>, nowMs: Long): List<StoredOrder> =
+        list.filter {
+            StageRules.isActive(it.stage, it.createdAt, nowMs) ||
+                StageRules.awaitingRefund(it.stage, it.payment, it.refund, it.createdAt, nowMs)
+        }
 }
 
 /** Aturan murni untuk daftar notifikasi lokal. */

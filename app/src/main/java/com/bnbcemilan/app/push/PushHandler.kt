@@ -14,6 +14,7 @@ class PushHandler(
     private val orderStore: OrderStore,
     private val notifStore: NotifStore,
     private val notifier: SystemNotifier,
+    private val ratingReminder: RatingReminder? = null,
 ) {
     /** Simpan pengumuman ke daftar notifikasi (id "bc:<uuid>", sama dengan kotak masuk server => tidak dobel). */
     suspend fun handleBroadcast(p: BroadcastPayload, nowMs: Long = System.currentTimeMillis()): Boolean =
@@ -34,6 +35,7 @@ class PushHandler(
             }
         }
         orderStore.update { cur -> PushLogic.plan(cur, notifs, p, nowMs)?.orders ?: cur }
+        if (plan.newlyCompleted) ratingReminder?.scheduleAll(orderStore.snapshot())
         return shown
     }
 }

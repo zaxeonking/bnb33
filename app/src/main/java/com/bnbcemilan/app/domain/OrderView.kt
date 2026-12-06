@@ -10,6 +10,12 @@ object OrderView {
         "Selesai",
     )
 
+    /** Pesanan QRIS dibatalkan (v28): Pesanan -> Dibatalkan -> Refund -> Selesai. */
+    val REFUND_STEPS = listOf("Pesanan", "Dibatalkan", "Refund", "Selesai")
+
+    /** Langkah "Refund" aktif selama admin belum menandai sudah direfund. */
+    const val REFUND_PENDING_INDEX = 2
+
     /** Indeks langkah aktif; -1 bila tahap tak dikenal (tampilkan teks status asli, tanpa stepper). */
     fun stepIndex(stage: Stage?): Int = when (stage) {
         Stage.PENDING -> 0

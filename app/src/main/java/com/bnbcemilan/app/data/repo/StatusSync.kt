@@ -43,6 +43,7 @@ class StatusSync(
     private val notifStore: NotifStore,
     private val catalogRepo: CatalogRepo,
     private val notifier: SystemNotifier,
+    private val ratingReminder: com.bnbcemilan.app.push.RatingReminder? = null,
 ) {
     private val mutex = Mutex()
     private val _syncing = MutableStateFlow(false)
@@ -94,6 +95,16 @@ class StatusSync(
                     }
                 }
             }
+            // v28: baca status refund dari server (kolom refund_status); hasilnya tidak menentukan pesan pembatalan.
+            if (payment == "QRIS") {
+                try {
+                    sync()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // diam
+                }
+            }
             return CancelOutcome(true, StageRules.cancelSuccessMessage(payment))
         }
         // Server menolak (mis. sudah diproses/selesai): ambil status terbaru agar kartu ikut benar.
@@ -115,7 +126,7 @@ class StatusSync(
 
     private suspend fun runSync(now: Long): SyncResult {
         val orders = orderStore.snapshot()
-        val active = OrderRules.active(orders, now).take(SupabaseRest.MAX_IDS)
+        val active = OrderRules.watched(orders, now).take(SupabaseRest.MAX_IDS)
         if (active.isEmpty()) return SyncResult.Idle
 
         val rows = supabase.getOrdersStatus(active.map { it.id })
@@ -129,7 +140,10 @@ class StatusSync(
             if (notifStore.pushIfNew(n)) notifier.show(n)
         }
         orderStore.update { cur -> StatusLogic.apply(cur, rows, notifs, now).orders }
-        if (plan.newlyCompleted) catalogRepo.refresh()
+        if (plan.newlyCompleted) {
+            ratingReminder?.scheduleAll(orderStore.snapshot())   // pengingat menilai 24 jam setelah selesai
+            catalogRepo.refresh()
+        }
         return SyncResult.Updated(plan.notifs.size)
     }
 }

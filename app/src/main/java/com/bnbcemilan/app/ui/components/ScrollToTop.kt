@@ -41,8 +41,8 @@ fun ScrollToTopButton(visible: Boolean, onClick: () -> Unit, modifier: Modifier 
         Box(
             Modifier
                 .size(48.dp)
-                .shadow(8.dp, CircleShape, ambientColor = Color(0x552D2D2D), spotColor = Color(0x552D2D2D))
-                .background(BnbColors.Olive, CircleShape)
+                .shadow(4.dp, CircleShape, ambientColor = Color(0x332D2D2D), spotColor = Color(0x332D2D2D))
+                .background(BnbColors.Olive.copy(alpha = 0.6f), CircleShape)
                 .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
                 .clickable(role = Role.Button, onClickLabel = "Kembali ke atas", onClick = onClick),
             contentAlignment = Alignment.Center,

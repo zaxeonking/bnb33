@@ -16,22 +16,34 @@ data class PushPayload(
     val stage: Stage,
     val status: String,
     val pickup: String?,
+    /** v28+: push "Refund Selesai" (stage server `REFUNDED`); [stage] di-set CANCELLED agar tidak memundurkan apa pun. */
+    val refunded: Boolean = false,
+    /** Push "Pembayaran Ditolak" (stage server `PAYMENT_REJECTED`): hanya notifikasi, pesanan tidak berubah. */
+    val paymentRejected: Boolean = false,
 ) {
     companion object {
         private val UUID = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
         /** Server hanya mengirim tahap yang perlu notifikasi (bukan PENDING). */
-        private val NOTIFY = setOf(Stage.PROCESSING, Stage.READY, Stage.COMPLETED)
+        private val NOTIFY = setOf(Stage.PROCESSING, Stage.READY, Stage.COMPLETED, Stage.CANCELLED)
 
         private val CANONICAL = mapOf(
             Stage.PROCESSING to "Diproses",
             Stage.READY to "Siap",
             Stage.COMPLETED to "Selesai",
+            Stage.CANCELLED to "Dibatalkan",
         )
 
         /** Null bila data tidak lengkap/tidak valid: pesan diabaikan, tidak crash. */
         fun parse(data: Map<String, String>): PushPayload? {
             val orderId = data["orderId"]?.trim()?.lowercase()?.takeIf { UUID.matches(it) } ?: return null
+            if (data["stage"]?.trim() == com.bnbcemilan.app.domain.StageRules.REFUND_STAGE) {
+                val pickup = data["pickup"]?.trim()?.take(30)?.takeIf { it.isNotEmpty() }
+                return PushPayload(orderId, Stage.CANCELLED, "Dibatalkan", pickup, refunded = true)
+            }
+            if (data["stage"]?.trim() == com.bnbcemilan.app.domain.StageRules.PAYMENT_REJECTED_STAGE) {
+                return PushPayload(orderId, Stage.PENDING, "Menunggu", null, paymentRejected = true)
+            }
             val stage = data["stage"]?.trim()?.let { s -> Stage.entries.firstOrNull { it.name == s } } ?: return null
             if (stage !in NOTIFY) return null
             val status = data["status"]?.trim()?.take(60)?.takeIf { it.isNotEmpty() } ?: CANONICAL.getValue(stage)
@@ -70,6 +82,17 @@ object PushLogic {
      */
     fun plan(orders: List<StoredOrder>, notifs: List<StoredNotif>, p: PushPayload, nowMs: Long): StatusPlan? {
         val order = orders.firstOrNull { it.id == p.orderId } ?: return null
+        if (p.paymentRejected) {
+            val id = StatusLogic.notifId(order.id, com.bnbcemilan.app.domain.StageRules.PAYMENT_REJECTED_STAGE)
+            if (notifs.any { it.id == id }) return null
+            return StatusPlan(orders, listOf(StatusLogic.paymentRejectedNotif(order, nowMs)), newlyCompleted = false)
+        }
+        if (p.refunded) {
+            // Refund selesai: pesanan tetap Dibatalkan; hanya status refund diperbarui + satu notifikasi.
+            val row = OrderStatusRow(id = p.orderId, status = order.status, pickupMethod = null, refund = com.bnbcemilan.app.domain.StageRules.REFUND_DONE)
+            val plan = StatusLogic.apply(orders, listOf(row), notifs, nowMs)
+            return if (plan.orders == orders && plan.notifs.isEmpty()) null else plan
+        }
         val current = order.stage
         if (current != null && p.stage.ordinal <= current.ordinal) return null
         val row = OrderStatusRow(id = p.orderId, status = p.status, pickupMethod = p.pickup)

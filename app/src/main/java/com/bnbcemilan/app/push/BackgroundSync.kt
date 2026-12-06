@@ -22,7 +22,7 @@ class BackgroundSync(context: Context, private val orderStore: OrderStore) {
 
     suspend fun refresh() {
         val wm = WorkManager.getInstance(appContext)
-        val hasActive = OrderRules.active(orderStore.snapshot(), System.currentTimeMillis()).isNotEmpty()
+        val hasActive = OrderRules.watched(orderStore.snapshot(), System.currentTimeMillis()).isNotEmpty()
         if (!hasActive) {
             wm.cancelUniqueWork(NAME)
             return
@@ -42,7 +42,7 @@ class BackgroundSync(context: Context, private val orderStore: OrderStore) {
 class StatusWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val container = (applicationContext as BnbApp).container
-        val hasActive = OrderRules.active(container.orderStore.snapshot(), System.currentTimeMillis()).isNotEmpty()
+        val hasActive = OrderRules.watched(container.orderStore.snapshot(), System.currentTimeMillis()).isNotEmpty()
         if (!hasActive) {
             WorkManager.getInstance(applicationContext).cancelUniqueWork(BackgroundSync.NAME)
             return Result.success()

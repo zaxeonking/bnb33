@@ -39,10 +39,47 @@ object StageRules {
         CANCELLED.containsMatchIn((status ?: "").trim().lowercase(Locale.ROOT))
 
     const val REFUND_NOTE = "Sudah membayar via QRIS? Hubungi penjual untuk pengembalian dana."
+    /** Tahap notifikasi (bukan [Stage]): id notifikasi "<orderId>:REFUNDED", sama dengan server (api/push-send.js). */
+    const val REFUND_STAGE = "REFUNDED"
+    val REFUND_DONE_COPY = StageCopy("Refund Selesai", "Dana pesananmu sudah dikembalikan oleh penjual.")
+    /** Tahap notifikasi lain (bukan [Stage]); id notifikasi "<orderId>:<TAHAP>", sama dengan server (api/push-send.js). */
+    const val PAYMENT_REJECTED_STAGE = "PAYMENT_REJECTED"
+    val PAYMENT_REJECTED_COPY = StageCopy("Pembayaran Ditolak", "Bukti pembayaran QRIS-mu belum bisa diverifikasi. Hubungi penjual untuk bantuan.")
+
+    /** Pengingat menilai pesanan: sekali, 24 jam setelah selesai, hanya bila belum dinilai (lokal, tanpa server). */
+    const val RATE_REMINDER_STAGE = "RATE_REMINDER"
+    const val RATE_REMINDER_DELAY_MS = 24L * 3600 * 1000
+    /** Bila HP mati/Doze membuat pengingat terlambat lebih dari ini, dilewati saja (sudah tidak relevan). */
+    const val RATE_REMINDER_MAX_LATE_MS = 3L * 24 * 3600 * 1000
+    fun rateReminderCopy(shortId: String) = StageCopy("Bagaimana pesananmu?", "Yuk beri penilaian untuk pesanan $shortId. Ulasanmu membantu BnB Cemilan jadi lebih baik.")
+
+    const val REFUND_DONE_NOTE = "Refund selesai. Dana pesanan ini sudah dikembalikan oleh penjual."
+
+    /** Nilai `refund` pesanan (v28): "none" = server memastikan tidak ada dana yang perlu dikembalikan. */
+    const val REFUND_NONE = "none"
+    const val REFUND_NEEDED = "Perlu Refund"
+    const val REFUND_DONE = "Sudah Direfund"
+
+    /** Pesanan QRIS dibatalkan yang pantas ditampilkan dengan progres refund (refund null = belum diketahui, dianggap perlu). */
+    fun isQrisCancel(payment: String?, status: String?, refund: String?): Boolean =
+        payment == "QRIS" && isCancelled(status) && refund != REFUND_NONE
+
+    fun isRefunded(payment: String?, status: String?, refund: String?): Boolean =
+        isQrisCancel(payment, status, refund) && refund == REFUND_DONE
 
     /** Catatan refund hanya untuk pesanan QRIS yang dibatalkan. Tanpa janji refund otomatis. */
-    fun refundNote(payment: String?, status: String?): String? =
-        if (payment == "QRIS" && isCancelled(status)) REFUND_NOTE else null
+    fun refundNote(payment: String?, status: String?, refund: String? = null): String? = when {
+        !isQrisCancel(payment, status, refund) -> null
+        refund == REFUND_DONE -> REFUND_DONE_NOTE
+        else -> REFUND_NOTE
+    }
+
+    /** Pemantauan pesanan QRIS dibatalkan yang refund-nya belum ditandai selesai oleh admin: maks. 30 hari. */
+    const val REFUND_WATCH_MS = 30L * 24 * 3600 * 1000
+
+    fun awaitingRefund(stage: Stage?, payment: String?, refund: String?, createdAtMs: Long, nowMs: Long): Boolean =
+        stage == Stage.CANCELLED && payment == "QRIS" && refund != REFUND_NONE && refund != REFUND_DONE &&
+            nowMs - createdAtMs < REFUND_WATCH_MS
 
     /** Pesan WhatsApp ke admin untuk pengembalian dana pesanan QRIS yang dibatalkan (web v27). */
     fun refundMessage(orderId: String, total: Long): String =
@@ -51,7 +88,7 @@ object StageRules {
             "Total: ${com.bnbcemilan.app.core.Money.formatRp(total)}\n" +
             "Pembayaran: QRIS (pesanan dibatalkan)"
 
-    fun copyFor(stage: Stage?, pickup: String?): StageCopy? = when (stage) {
+    fun copyFor(stage: Stage?, pickup: String?, payment: String? = null): StageCopy? = when (stage) {
         Stage.PENDING -> StageCopy("Menunggu Konfirmasi", "Pesananmu sedang menunggu konfirmasi.")
         Stage.PROCESSING -> StageCopy("Pesanan Diproses", "Pesananmu sedang disiapkan oleh tim BnB Cemilan.")
         Stage.READY ->
@@ -61,7 +98,12 @@ object StageRules {
                 StageCopy("Pesanan Siap Diambil!", "Pesananmu sudah selesai disiapkan.\nSilakan datang untuk mengambil pesananmu.")
             }
         Stage.COMPLETED -> StageCopy("Pesanan Selesai!", "Terima kasih sudah memesan di BnB Cemilan.\nSemoga kamu menikmati pesananmu!")
-        Stage.CANCELLED -> StageCopy("Pesanan Dibatalkan", "Pesananmu sudah dibatalkan.")
+        Stage.CANCELLED ->
+            if (payment == "QRIS") {
+                StageCopy("Pesanan Dibatalkan", "Pesananmu sudah dibatalkan. Hubungi penjual untuk pengembalian dana.")
+            } else {
+                StageCopy("Pesanan Dibatalkan", "Pesananmu sudah dibatalkan.")
+            }
         null -> null
     }
 
