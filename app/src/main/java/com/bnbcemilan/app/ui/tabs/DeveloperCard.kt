@@ -353,25 +353,23 @@ private fun ThankYouCard() {
             Row(Modifier.padding(end = 72.dp)) {
                 SectionTitle(icon = BnbIcons.Info, title = "Terima Kasih", iconBackground = DevPalette.Olive)
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(14.dp))
             Text(
                 "Untuk bapak/ibu guru yang membimbing, pemilik BnB Cemilan yang sudah percaya, " +
                     "dan teman-teman tester yang rela mencoba versi yang masih banyak bug-nya.",
                 fontSize = 14.sp, lineHeight = 21.sp, color = DevPalette.Text.copy(alpha = 0.82f),
             )
         }
-        // Maskot chibi (logo aplikasi) sebagai dekorasi di sudut kanan atas, di luar area teks.
+        // Maskot chibi (logo aplikasi) di sudut kanan atas, seluruhnya DI DALAM kartu: tidak melewati garis tepi,
+        // tanpa clip/latar/bayangan, jadi logo transparan tampil utuh dan tidak terpotong.
         Image(
             painter = painterResource(R.drawable.logo),
             contentDescription = null,
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .offset(x = (-12).dp, y = (-14).dp)
-                .size(60.dp)
-                .shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = DevPalette.Olive.copy(alpha = 0.2f), spotColor = DevPalette.Olive.copy(alpha = 0.2f))
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color.White),
+                .padding(top = 8.dp, end = 14.dp)
+                .size(52.dp),
         )
     }
 }

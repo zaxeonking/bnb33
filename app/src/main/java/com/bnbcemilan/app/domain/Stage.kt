@@ -85,8 +85,9 @@ object StageRules {
     const val REFUND_WATCH_MS = 30L * 24 * 3600 * 1000
 
     fun awaitingRefund(stage: Stage?, payment: String?, refund: String?, createdAtMs: Long, nowMs: Long): Boolean =
-        stage == Stage.CANCELLED && isQrisPayment(payment, refund) && refund != REFUND_NONE && refund != REFUND_DONE &&
-            nowMs - createdAtMs < REFUND_WATCH_MS
+        stage == Stage.CANCELLED && (isQrisPayment(payment, refund) || (payment == null && refund == null)) &&
+            refund != REFUND_NONE && refund != REFUND_DONE &&
+            nowMs - createdAtMs < REFUND_WATCH_MS   // payment & refund sama-sama null: tanya server sekali (jawabannya "none" menghentikan pemantauan)
 
     /** Pesan WhatsApp ke admin untuk pengembalian dana pesanan QRIS yang dibatalkan (web v27). */
     fun refundMessage(orderId: String, total: Long): String =

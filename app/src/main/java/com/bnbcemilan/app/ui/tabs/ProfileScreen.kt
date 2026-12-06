@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.imePadding
 
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -82,6 +86,7 @@ fun ProfileScreen(
     onKeypadOpenChange: (Boolean) -> Unit,
     onSave: (name: String, kelas: String) -> Unit,
     onSeeAllOrders: () -> Unit,
+    onClearHistory: suspend () -> Unit = {},
     onOpenInfo: (HomePanel) -> Unit,
     bottomSpace: Dp,
     modifier: Modifier = Modifier,
@@ -96,6 +101,42 @@ fun ProfileScreen(
     val kelasOk = kelasDraft.isEmpty() || Kelas.isValid(kelasDraft)
     val changed = nameDraft.trim() != profile.name || kelasDraft != profile.kelas
     val canSave = changed && kelasOk
+
+    var confirmClear by rememberSaveable { mutableStateOf(false) }
+    var clearing by remember { mutableStateOf(false) }
+    val clearScope = androidx.compose.runtime.rememberCoroutineScope()
+    val activeCount = orders.count { StageRules.isActive(it.stage, it.createdAt, System.currentTimeMillis()) }
+
+    if (confirmClear && orders.isNotEmpty()) {
+        com.bnbcemilan.app.ui.components.BnbDialog(
+            title = "Hapus riwayat pesanan?",
+            icon = com.bnbcemilan.app.ui.icons.BnbIcons.Trash,
+            accent = Color(0xFFB3261E),
+            busy = clearing,
+            confirmText = if (clearing) "Menghapus\u2026" else "Ya, Hapus",
+            onConfirm = {
+                if (!clearing) {
+                    clearing = true
+                    clearScope.launch {
+                        try {
+                            onClearHistory()
+                        } finally {
+                            clearing = false
+                            confirmClear = false
+                        }
+                    }
+                }
+            },
+            dismissText = "Batal",
+            onDismiss = { confirmClear = false },
+        ) {
+            com.bnbcemilan.app.ui.components.BnbDialogText("${orders.size} pesanan di perangkat ini akan dihapus.", strong = true)
+            if (activeCount > 0) {
+                com.bnbcemilan.app.ui.components.BnbDialogText("Ada $activeCount pesanan yang masih berjalan. Statusnya tidak akan dipantau lagi di app ini.")
+            }
+            com.bnbcemilan.app.ui.components.BnbDialogText("Pesanan di penjual tidak ikut terhapus. Tindakan ini tidak bisa dibatalkan.")
+        }
+    }
 
     BackHandler(enabled = keypadOpen) { onKeypadOpenChange(false) }
     // Keyboard terbuka: tab bar disembunyikan AppRoot, jadi ruang bawah untuknya tak perlu.
@@ -174,7 +215,7 @@ fun ProfileScreen(
                             )
                         }
 
-                        MiniHistory(orders = orders, onSeeAll = onSeeAllOrders)
+                        MiniHistory(orders = orders, onSeeAll = onSeeAllOrders, onClear = { confirmClear = true })
 
                         // Tombol info (Kontak Admin, Cara Pesan, Sosial Media, Tim Pengembang).
                         InfoHubButtons(onOpen = onOpenInfo)
@@ -234,7 +275,7 @@ private fun ProfileAvatar(name: String, kelas: String, modifier: Modifier = Modi
 
 /** Riwayat singkat: nomor, waktu, total, dan status saja. Rincian lengkap ada di tab Pesanan. */
 @Composable
-private fun MiniHistory(orders: List<StoredOrder>, onSeeAll: () -> Unit) {
+private fun MiniHistory(orders: List<StoredOrder>, onSeeAll: () -> Unit, onClear: () -> Unit) {
     ProfileCard(2) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -276,6 +317,17 @@ private fun MiniHistory(orders: List<StoredOrder>, onSeeAll: () -> Unit) {
                     }
                 }
             }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(BnbColors.Line.copy(alpha = 0.8f)))
+            Text(
+                "Hapus Riwayat Pesanan",
+                fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFB3261E),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 44.dp)
+                    .clickable(role = Role.Button, onClick = onClear)
+                    .padding(top = 12.dp),
+            )
         }
     }
 }

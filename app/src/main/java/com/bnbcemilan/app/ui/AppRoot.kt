@@ -86,7 +86,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 fun AppRoot(container: AppContainer) {
     val scope = rememberCoroutineScope()
     val catalog by container.catalogRepo.state.collectAsState()
-    val cart by container.cartStore.entries.collectAsState(initial = emptyList())
+    // null = belum dimuat dari penyimpanan (dipakai agar animasi +N tidak menyala saat app dibuka).
+    val loadedCart by container.cartStore.entries.collectAsState(initial = null)
+    val cart = loadedCart ?: emptyList()
+    val cartReady = loadedCart != null
     val notifs by container.notifStore.notifs.collectAsState(initial = emptyList())
     val unread by container.notifStore.unreadCount.collectAsState(initial = 0)
     val orders by container.orderStore.orders.collectAsState(initial = emptyList())
@@ -95,6 +98,8 @@ fun AppRoot(container: AppContainer) {
     val syncing by container.statusSync.syncing.collectAsState()
     val navRequest by container.navRequests.collectAsState()
     val cartCount = remember(cart) { CartRules.count(cart) }
+    // Naik tiap pengguna mengurangi/menghapus/mengosongkan keranjang: menandai animasi "-N" (bukan pengosongan otomatis).
+    var cartCutToken by remember { mutableStateOf(0) }
 
     var menuCategoryRequest by remember { mutableStateOf<String?>(null) }
     var menuFocusSearch by remember { mutableStateOf(false) }
@@ -334,9 +339,9 @@ fun AppRoot(container: AppContainer) {
                             catalogState = catalog,
                             entries = cart,
                             onInc = { key -> scope.launch { container.cartStore.inc(key) } },
-                            onDec = { key -> scope.launch { container.cartStore.dec(key) } },
-                            onRemove = { key -> scope.launch { container.cartStore.remove(key) } },
-                            onClear = { scope.launch { container.cartStore.clear() } },
+                            onDec = { key -> cartCutToken += 1; scope.launch { container.cartStore.dec(key) } },
+                            onRemove = { key -> cartCutToken += 1; scope.launch { container.cartStore.remove(key) } },
+                            onClear = { cartCutToken += 1; scope.launch { container.cartStore.clear() } },
                             onRetryCatalog = { scope.launch { container.catalogRepo.refresh() } },
                             onGoMenu = { tab = AppTab.MENU },
                             bottomSpace = bottomSpace,
@@ -371,6 +376,12 @@ fun AppRoot(container: AppContainer) {
                                 }
                             },
                             onSeeAllOrders = { tab = AppTab.ORDERS },
+                            onClearHistory = {
+                                container.orderStore.clear()
+                                toast.show("Riwayat pesanan dihapus", kind = com.bnbcemilan.app.ui.components.ToastKind.SUCCESS)
+                                // Tidak ada pesanan yang dipantau lagi: selaraskan WorkManager + pendaftaran FCM.
+                                container.refreshBackground()
+                            },
                             onOpenInfo = { infoPanelName = it.name },
                             bottomSpace = bottomSpace,
                         )
@@ -386,6 +397,8 @@ fun AppRoot(container: AppContainer) {
             BnbTabBar(
                 selected = tab,
                 cartCount = cartCount,
+                cartReady = cartReady,
+                cartCutToken = cartCutToken,
                 onSelect = { tab = it },
                 backdrop = glass,
                 modifier = Modifier

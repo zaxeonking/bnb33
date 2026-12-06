@@ -19,7 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -38,20 +38,19 @@ fun ScrollToTopButton(visible: Boolean, onClick: () -> Unit, modifier: Modifier 
         enter = fadeIn(tween(180)) + scaleIn(tween(180), initialScale = 0.8f) + slideInVertically(tween(220)) { it / 2 },
         exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.8f) + slideOutVertically(tween(160)) { it / 2 },
     ) {
+        // Tanpa latar/bayangan/bingkai: hanya panah hijau. Area ketuk tetap 48dp.
         Box(
             Modifier
                 .size(48.dp)
-                .shadow(4.dp, CircleShape, ambientColor = Color(0x332D2D2D), spotColor = Color(0x332D2D2D))
-                .background(BnbColors.Olive.copy(alpha = 0.6f), CircleShape)
-                .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                .clip(CircleShape)
                 .clickable(role = Role.Button, onClickLabel = "Kembali ke atas", onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 BnbIcons.Arrow,
                 contentDescription = "Kembali ke atas",
-                tint = Color.White,
-                modifier = Modifier.size(22.dp).rotate(-90f),
+                tint = BnbColors.OliveDeep,
+                modifier = Modifier.size(26.dp).rotate(-90f),
             )
         }
     }

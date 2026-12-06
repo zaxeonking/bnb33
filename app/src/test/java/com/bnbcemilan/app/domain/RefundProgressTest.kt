@@ -76,6 +76,15 @@ class RefundProgressTest {
         assertTrue(OrderRules.watched(listOf(cancelledQris(StageRules.REFUND_NONE, now)), now).isEmpty())
     }
 
+    @Test
+    fun cancelledOrderWithUnknownPaymentAsksServerOnce() {
+        val now = 5 * day
+        val unknown = StoredOrder(id = "o2", payment = null, status = "Dibatalkan", stage = Stage.CANCELLED, createdAt = now, refund = null)
+        assertTrue(OrderRules.watched(listOf(unknown), now).isNotEmpty())
+        assertTrue(OrderRules.watched(listOf(unknown.copy(refund = StageRules.REFUND_NONE)), now).isEmpty())
+        assertTrue(OrderRules.watched(listOf(unknown.copy(payment = "Cash")), now).isEmpty())
+    }
+
     private val oid = "3f2a9c1e-1111-4222-8333-444455556666"
 
     @Test

@@ -1,5 +1,9 @@
 package com.bnbcemilan.app.ui.menu
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -124,6 +128,22 @@ fun ProductSheet(
     val selected = remember(product.id) { mutableStateListOf<String?>().apply { repeat(groups.size) { add(null) } } }
     var qty by remember(product.id) { mutableIntStateOf(1) }
 
+    // Petunjuk pilih: bila belum ada yang dipilih ~1,5 dtk, chip berdenyut satu per satu (kiri dulu, jeda 0,9 dtk, lalu kanan).
+    var pulsing by remember(product.id) { mutableStateOf<Pair<Int, Int>?>(null) }
+    val nothingPicked = selected.all { it == null }
+    LaunchedEffect(product.id, nothingPicked) {
+        pulsing = null
+        if (!nothingPicked || groups.isEmpty() || product.isSold) return@LaunchedEffect
+        delay(1500)
+        val options = groups.first().options
+        options.indices.forEach { oi ->
+            pulsing = 0 to oi
+            delay(360)          // naik lalu turun
+            pulsing = null
+            if (oi < options.lastIndex) delay(900)
+        }
+    }
+
     val choice = if (groups.isEmpty()) null else VariantPick.choice(selected)
     val option = choice?.let { catalog.option(product, it) }
     val valid = !product.isSold && (groups.isEmpty() || option != null)
@@ -204,9 +224,10 @@ fun ProductSheet(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                g.options.forEach { o ->
+                                g.options.forEachIndexed { oi, o ->
                                     VariantChip(
                                         option = o,
+                                        pulse = pulsing == (gi to oi),
                                         selected = selected.getOrNull(gi) == o.id,
                                         onSelect = { if (gi < selected.size) selected[gi] = o.id },
                                     )
@@ -287,8 +308,9 @@ private fun SheetCard(
 }
 
 @Composable
-private fun VariantChip(option: VariantOption, selected: Boolean, onSelect: () -> Unit) {
+private fun VariantChip(option: VariantOption, selected: Boolean, onSelect: () -> Unit, pulse: Boolean = false) {
     val shape = RoundedCornerShape(999.dp)
+    val scale by animateFloatAsState(if (pulse && !selected) 1.09f else 1f, tween(180), label = "chipPulse")
     val text = buildString {
         option.icon?.takeIf { it.isNotEmpty() }?.let { append(it).append(' ') }
         append(option.label)
@@ -296,6 +318,7 @@ private fun VariantChip(option: VariantOption, selected: Boolean, onSelect: () -
     }
     Row(
         Modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .defaultMinSize(minHeight = 44.dp)
             .insetSurface(
                 shape = shape,

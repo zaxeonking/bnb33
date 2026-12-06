@@ -91,7 +91,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.bnbcemilan.app.ui.components.CartBasketCount
 import com.bnbcemilan.app.ui.components.rememberReducedMotion
 import com.bnbcemilan.app.ui.glass.GlassBackdrop
 import com.bnbcemilan.app.ui.glass.drawGlassBubble
@@ -138,6 +137,10 @@ fun BnbTabBar(
     cartCount: Int,
     onSelect: (AppTab) -> Unit,
     backdrop: GlassBackdrop,
+    /** false = keranjang belum dimuat dari penyimpanan (perubahan jumlah saat itu bukan penambahan, tanpa animasi +N). */
+    cartReady: Boolean = true,
+    /** Naik tiap pengguna menekan kurangi/hapus/kosongkan di keranjang (memicu animasi "-N"). */
+    cartCutToken: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     val tabs = AppTab.entries
@@ -391,6 +394,14 @@ fun BnbTabBar(
                         )
                     },
             )
+            // Animasi "+N" masuk keranjang: paling atas (digambar di atas bar & tombol), tidak menangkap sentuhan.
+            CartAddFx(
+                count = cartCount,
+                ready = cartReady,
+                summarize = selected == AppTab.CART,
+                cutToken = cartCutToken,
+                modifier = Modifier.align(Alignment.TopCenter).size(CenterDia),
+            )
         }
     }
 }
@@ -605,8 +616,7 @@ private fun CenterTabItem(
                 Icon(cart, null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(26.dp).offset(0.9.dp, 0.9.dp))
                 Icon(cart, null, tint = DeepShade.copy(alpha = 0.75f), modifier = Modifier.size(26.dp).offset((-0.9).dp, (-0.9).dp))
                 Icon(cart, null, tint = IconInset, modifier = Modifier.size(26.dp))
-                // Angka di dalam badan keranjang (tengah isi keranjang pada ikon 26 dp), bukan di pojok.
-                CartBasketCount(count = badge, modifier = Modifier.offset(x = 2.dp, y = (-1).dp))
+                // Angka jumlah tidak lagi ditampilkan di keranjang: penambahan ditandai animasi "+N" (lihat CartAddFx).
             }
         }
         Text(

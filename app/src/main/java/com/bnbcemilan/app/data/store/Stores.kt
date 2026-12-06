@@ -69,6 +69,9 @@ class OrderStore(dataStore: DataStore<Preferences>, json: Json) {
 
     suspend fun add(order: StoredOrder) = store.update { OrderRules.add(it, order) }
     suspend fun update(transform: (List<StoredOrder>) -> List<StoredOrder>) = store.update(transform)
+
+    /** Hapus seluruh riwayat pesanan di perangkat ini (data di server tidak berubah). */
+    suspend fun clear() = store.update { emptyList() }
 }
 
 /** Notifikasi dalam app (maks 100, anti-duplikat per id; status pesanan + pengumuman dari server). */

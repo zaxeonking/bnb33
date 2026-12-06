@@ -96,7 +96,7 @@ class StatusSync(
                 }
             }
             // v28: baca status refund dari server (kolom refund_status); hasilnya tidak menentukan pesan pembatalan.
-            if (payment == "QRIS") {
+            if (payment != "Cash") {   // QRIS atau metode bayar tak tercatat: server yang menentukan ada-tidaknya refund
                 try {
                     sync()
                 } catch (e: CancellationException) {
