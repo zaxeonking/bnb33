@@ -73,7 +73,19 @@ class RefundProgressTest {
         assertTrue(OrderRules.watched(listOf(cancelledQris(StageRules.REFUND_NEEDED, now - 29 * day)), now).isNotEmpty())
         assertTrue(OrderRules.watched(listOf(cancelledQris(createdAt = now - 31 * day)), now + 12 * day).isEmpty())
         assertTrue(OrderRules.watched(listOf(cancelledQris(StageRules.REFUND_DONE, now)), now).isEmpty())
-        assertTrue(OrderRules.watched(listOf(cancelledQris(StageRules.REFUND_NONE, now)), now).isEmpty())
+        // "none" yang basi untuk pesanan tercatat QRIS tetap dicek ulang (maks. 30 hari), lalu berhenti.
+        assertTrue(OrderRules.watched(listOf(cancelledQris(StageRules.REFUND_NONE, now)), now).isNotEmpty())
+        assertTrue(OrderRules.watched(listOf(cancelledQris(StageRules.REFUND_NONE, now - 31 * day)), now).isEmpty())
+    }
+
+    @Test
+    fun staleNoneIsCorrectedWhenServerNowSaysRefundNeeded() {
+        val stale = cancelledQris(StageRules.REFUND_NONE, 1L)
+        val fixed = StatusLogic.apply(
+            listOf(stale), listOf(OrderStatusRow(stale.id, "Dibatalkan", null, StageRules.REFUND_NEEDED)), emptyList(), 2L,
+        ).orders[0]
+        assertEquals(StageRules.REFUND_NEEDED, fixed.refund)
+        assertTrue(StageRules.isQrisCancel(fixed.payment, fixed.status, fixed.refund))
     }
 
     @Test

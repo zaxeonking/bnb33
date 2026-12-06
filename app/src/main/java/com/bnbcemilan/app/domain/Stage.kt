@@ -86,8 +86,12 @@ object StageRules {
 
     fun awaitingRefund(stage: Stage?, payment: String?, refund: String?, createdAtMs: Long, nowMs: Long): Boolean =
         stage == Stage.CANCELLED && (isQrisPayment(payment, refund) || (payment == null && refund == null)) &&
-            refund != REFUND_NONE && refund != REFUND_DONE &&
-            nowMs - createdAtMs < REFUND_WATCH_MS   // payment & refund sama-sama null: tanya server sekali (jawabannya "none" menghentikan pemantauan)
+            refund != REFUND_DONE &&
+            // "none" untuk pesanan yang tercatat QRIS di HP tetap dicek ulang (maks. 30 hari): jawaban "none" yang basi
+            // (mis. SQL belum lengkap / pembayaran sempat Ditolak) tidak boleh menyangkut selamanya. Metode bayar tak
+            // tercatat + "none" berhenti dipantau seperti semula.
+            (refund != REFUND_NONE || payment == "QRIS") &&
+            nowMs - createdAtMs < REFUND_WATCH_MS
 
     /** Pesan WhatsApp ke admin untuk pengembalian dana pesanan QRIS yang dibatalkan (web v27). */
     fun refundMessage(orderId: String, total: Long): String =

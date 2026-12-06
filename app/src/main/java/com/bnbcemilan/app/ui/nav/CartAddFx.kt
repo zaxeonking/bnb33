@@ -97,13 +97,13 @@ object CartFxRules {
 private class Fly(val id: Int, val amount: Int, val slot: Int, val big: Boolean, val out: Boolean = false)
 
 /**
- * Animasi "+N" oranye (tanpa latar) yang muncul di sekitar tombol keranjang lalu meluncur masuk ke dalamnya,
+ * Animasi "+N" hijau (tanpa latar) yang muncul di sekitar tombol keranjang lalu meluncur masuk ke dalamnya,
  * menggantikan angka di dalam keranjang. Dipicu tiap jumlah barang BERTAMBAH (tombol + di menu, di sheet produk,
  * dan di halaman keranjang). Pindah titik awal bergiliran: atas, kanan-atas, kiri-atas.
  *
  * [summarize] = true (halaman Keranjang): bila ditambah beberapa kali beruntun, setelah jeda singkat muncul
  * hasil akhirnya ("+N", lebih besar) lalu ikut masuk ke keranjang.
- * Berkurang: "-N" merah muncul di keranjang lalu meluncur keluar (tanpa hasil akhir). Hanya bila [cutToken] berubah,
+ * Berkurang: "-N" muncul di keranjang lalu meluncur keluar (tanpa hasil akhir). Hanya bila [cutToken] berubah,
  * yaitu pengguna menekan kurangi/hapus/kosongkan; keranjang yang dikosongkan otomatis (selesai checkout, produk habis) diam.
  * [ready] false = keranjang belum dimuat dari penyimpanan: perubahan jumlah saat itu bukan penambahan.
  */
@@ -178,7 +178,7 @@ private fun FlyText(fly: Fly, reduced: Boolean, onDone: () -> Unit) {
     val sy = if (fly.big) sy0 - 10f else sy0
     Text(
         text = (if (fly.out) "-" else "+") + fly.amount,
-        color = if (fly.out) Color(0xFFB3261E) else BnbColors.Orange,
+        color = BnbColors.Olive,   // +N dan -N sama-sama hijau tema
         fontSize = if (fly.big) 26.sp else 18.sp,
         fontWeight = FontWeight.ExtraBold,
         maxLines = 1,
