@@ -39,6 +39,10 @@ class RefundProgressTest {
         assertTrue(StageRules.isQrisCancel("QRIS", "Dibatalkan", StageRules.REFUND_NEEDED))
         assertFalse(StageRules.isQrisCancel("QRIS", "Dibatalkan", StageRules.REFUND_NONE))
         assertFalse(StageRules.isQrisCancel("Cash", "Dibatalkan", null))
+        // Metode bayar tak tercatat di HP: server yang menentukan (hanya QRIS yang punya status refund).
+        assertFalse(StageRules.isQrisCancel(null, "Dibatalkan", null))
+        assertTrue(StageRules.isQrisCancel(null, "Dibatalkan", StageRules.REFUND_NEEDED))
+        assertTrue(StageRules.isQrisCancel(null, "Dibatalkan", StageRules.REFUND_DONE))
         assertFalse(StageRules.isQrisCancel("QRIS", "Diproses", null))
     }
 

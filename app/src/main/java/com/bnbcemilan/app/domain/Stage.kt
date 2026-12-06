@@ -62,7 +62,14 @@ object StageRules {
 
     /** Pesanan QRIS dibatalkan yang pantas ditampilkan dengan progres refund (refund null = belum diketahui, dianggap perlu). */
     fun isQrisCancel(payment: String?, status: String?, refund: String?): Boolean =
-        payment == "QRIS" && isCancelled(status) && refund != REFUND_NONE
+        isCancelled(status) && refund != REFUND_NONE && isQrisPayment(payment, refund)
+
+    /**
+     * Pesanan QRIS. Pesanan lama yang metode bayarnya tidak tercatat di HP ([payment] null) dianggap QRIS bila server
+     * sudah menyatakan ada refund ("Perlu Refund"/"Sudah Direfund"; server hanya mengirim itu untuk QRIS).
+     */
+    private fun isQrisPayment(payment: String?, refund: String?): Boolean =
+        payment == "QRIS" || (payment == null && (refund == REFUND_NEEDED || refund == REFUND_DONE))
 
     fun isRefunded(payment: String?, status: String?, refund: String?): Boolean =
         isQrisCancel(payment, status, refund) && refund == REFUND_DONE
@@ -78,7 +85,7 @@ object StageRules {
     const val REFUND_WATCH_MS = 30L * 24 * 3600 * 1000
 
     fun awaitingRefund(stage: Stage?, payment: String?, refund: String?, createdAtMs: Long, nowMs: Long): Boolean =
-        stage == Stage.CANCELLED && payment == "QRIS" && refund != REFUND_NONE && refund != REFUND_DONE &&
+        stage == Stage.CANCELLED && isQrisPayment(payment, refund) && refund != REFUND_NONE && refund != REFUND_DONE &&
             nowMs - createdAtMs < REFUND_WATCH_MS
 
     /** Pesan WhatsApp ke admin untuk pengembalian dana pesanan QRIS yang dibatalkan (web v27). */
