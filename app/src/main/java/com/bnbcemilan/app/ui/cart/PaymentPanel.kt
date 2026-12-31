@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -66,6 +67,7 @@ import com.bnbcemilan.app.data.QrisSaver
 import com.bnbcemilan.app.domain.Checkout
 import com.bnbcemilan.app.domain.PayMethod
 import com.bnbcemilan.app.domain.Payment
+import com.bnbcemilan.app.domain.model.CartLine
 import com.bnbcemilan.app.ui.theme.BnbColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -88,6 +90,7 @@ private fun PayBox(modifier: Modifier = Modifier, content: @Composable androidx.
 @Composable
 internal fun PaymentPanel(
     checkout: CheckoutState,
+    lines: List<CartLine>,
     total: Long,
     cashRequester: BringIntoViewRequester,
     proofRequester: BringIntoViewRequester,
@@ -104,7 +107,7 @@ internal fun PaymentPanel(
         label = "payMethod",
     ) { method ->
         when (method) {
-            PayMethod.QRIS -> QrisPanel(checkout, total, proofRequester, modifier)
+            PayMethod.QRIS -> QrisPanel(checkout, lines, total, proofRequester, modifier)
             PayMethod.CASH -> CashPanel(checkout, total, cashRequester, modifier)
             null -> androidx.compose.foundation.layout.Spacer(Modifier)
         }
@@ -117,6 +120,7 @@ internal fun PaymentPanel(
 @Composable
 private fun QrisPanel(
     checkout: CheckoutState,
+    lines: List<CartLine>,
     total: Long,
     proofRequester: BringIntoViewRequester,
     modifier: Modifier = Modifier,
@@ -126,9 +130,14 @@ private fun QrisPanel(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) checkout.pickProof(uri)
     }
+    val key = checkout.qrisKey(lines)
+    LaunchedEffect(key) { checkout.ensureQris(lines) }
+    // Hanya tampilkan hasil yang cocok dengan isi keranjang sekarang.
+    val status = checkout.qris?.takeIf { it.key == key }?.status ?: QrisStatus.Loading
+    val dynamic = (status as? QrisStatus.Ready)?.bitmap
     val save: () -> Unit = {
         scope.launch {
-            val ok = QrisSaver.save(context, R.drawable.qris)
+            val ok = if (dynamic != null) QrisSaver.save(context, dynamic, total) else QrisSaver.save(context, R.drawable.qris)
             checkout.showMessage(if (ok) "Gambar QRIS tersimpan di galeri." else "Gambar QRIS gagal disimpan.", 3000L)
         }
     }
@@ -147,31 +156,60 @@ private fun QrisPanel(
             Text("Nominal yang harus dibayar", fontSize = 13.sp, color = BnbColors.Muted)
             Text(Money.formatRp(total), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = BnbColors.OliveDeep)
             Spacer(Modifier.height(10.dp))
-            Image(
-                painter = painterResource(R.drawable.qris),
-                contentDescription = "QRIS BnB Cemilan",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 460.dp)
-                    .clip(RoundedCornerShape(10.dp)),
-            )
-            Text(
-                "Simpan gambar QRIS",
-                color = BnbColors.Olive,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .defaultMinSize(minHeight = 44.dp)
-                    .clickable(role = Role.Button, onClick = onSave)
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-            )
+            val imageModifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 460.dp)
+                .clip(RoundedCornerShape(10.dp))
+            val description = "QRIS BnB Cemilan ${Money.formatRp(total)}"
+            when (status) {
+                is QrisStatus.Ready -> {
+                    val image = remember(status) { status.bitmap.asImageBitmap() }
+                    Image(bitmap = image, contentDescription = description, contentScale = ContentScale.Fit, modifier = imageModifier)
+                }
+                QrisStatus.Failed -> Image(
+                    painter = painterResource(R.drawable.qris),
+                    contentDescription = description,
+                    contentScale = ContentScale.Fit,
+                    modifier = imageModifier,
+                )
+                else -> Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        if (status is QrisStatus.Blocked) status.message else "Membuat QRIS\u2026",
+                        fontSize = 13.5.sp, lineHeight = 19.sp, color = BnbColors.Muted, textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            if (status is QrisStatus.Ready || status == QrisStatus.Failed) {
+                Text(
+                    "Simpan gambar QRIS",
+                    color = BnbColors.Olive,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .defaultMinSize(minHeight = 44.dp)
+                        .clickable(role = Role.Button, onClick = onSave)
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                )
+            }
             Text(
                 buildAnnotatedString {
-                    append("Scan QRIS, bayar ")
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("tepat ${Money.formatRp(total)}") }
-                    append(", lalu unggah bukti pembayaran di bawah. Pembayaran akan dicek oleh admin.")
+                    val amount = Money.formatRp(total)
+                    val bold = SpanStyle(fontWeight = FontWeight.Bold)
+                    when (status) {
+                        is QrisStatus.Ready -> {
+                            append("Scan QRIS ini, nominal ")
+                            withStyle(bold) { append(amount) }
+                            append(" terisi otomatis. Setelah bayar, unggah bukti di bawah.")
+                        }
+                        QrisStatus.Failed -> {
+                            append("Scan QRIS, ketik nominal ")
+                            withStyle(bold) { append("tepat $amount") }
+                            append(", lalu unggah bukti di bawah.")
+                        }
+                        else -> append("Tunggu QRIS muncul sebelum membayar.")
+                    }
+                    append(" Pembayaran akan dicek oleh admin.")
                 },
                 fontSize = 12.5.sp, lineHeight = 18.sp, color = BnbColors.Muted,
             )

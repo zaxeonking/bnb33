@@ -97,6 +97,26 @@ object Parsers {
     }
 
     /** Body POST /api/orders. Bidang tak berlaku DIHILANGKAN (bukan null) sesuai kontrak. */
+    fun qrisRequestJson(items: List<OrderItemRequest>): JsonObject = buildJsonObject {
+        put("items", buildJsonArray {
+            items.forEach { item ->
+                add(buildJsonObject {
+                    put("product_id", item.productId)
+                    put("option_id", item.optionId)
+                    put("quantity", item.quantity)
+                })
+            }
+        })
+    }
+
+    fun qrisResult(body: String, json: Json = ApiJson.lenient): QrisResult {
+        val obj = json.parseToJsonElement(body) as JsonObject
+        return QrisResult(
+            total = obj["total"].asStringOrNull()?.toLongOrNull() ?: error("total"),
+            qris = obj["qris"].asStringOrNull().orEmpty(),
+        )
+    }
+
     fun orderRequestJson(o: OrderRequest): JsonObject = buildJsonObject {
         put("customer_name", o.customerName)
         put("class_code", o.classCode)

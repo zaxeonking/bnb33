@@ -209,6 +209,7 @@ internal fun CheckoutForm(
 
             PaymentPanel(
                 checkout = checkout,
+                lines = lines,
                 total = total,
                 cashRequester = cashRequester,
                 proofRequester = proofRequester,

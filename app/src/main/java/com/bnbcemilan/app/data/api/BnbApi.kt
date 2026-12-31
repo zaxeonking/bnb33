@@ -31,6 +31,11 @@ class BnbApi(
             .build()
     }
 
+    /** QRIS dinamis: batas tunggu 12 detik (sama dengan web), setelah itu pakai QRIS statis. */
+    private val qrisClient: OkHttpClient by lazy {
+        client.newBuilder().callTimeout(12, TimeUnit.SECONDS).build()
+    }
+
     private fun url(path: String, query: Map<String, String> = emptyMap()): HttpUrl {
         val b = base.newBuilder()
         path.split('/').filter { it.isNotEmpty() }.forEach { b.addPathSegment(it) }
@@ -51,6 +56,12 @@ class BnbApi(
     suspend fun postOrder(order: OrderRequest): OrderResult =
         caller.send(post(url("api/orders"), Parsers.orderRequestJson(order).toString()), uploadClient) {
             Parsers.orderResult(it, json)
+        }
+
+    /** QRIS bernominal; total dihitung server dari harga di database. */
+    suspend fun postQris(items: List<OrderItemRequest>): QrisResult =
+        caller.send(post(url("api/qris"), Parsers.qrisRequestJson(items).toString()), qrisClient) {
+            Parsers.qrisResult(it, json)
         }
 
     suspend fun getReviewsByProduct(productId: String): List<ProductReview> =

@@ -41,6 +41,9 @@ data class InboxOrderItem(val orderId: String, val stage: String, val title: Str
 
 data class InboxResponse(val items: List<InboxItem>, val orders: List<InboxOrderItem>)
 
+/** Jawaban POST /api/qris. */
+data class QrisResult(val total: Long, val qris: String)
+
 /** Isi permintaan POST /api/orders (bentuk persis kontrak di dokumen 05). */
 data class OrderRequest(
     val customerName: String,

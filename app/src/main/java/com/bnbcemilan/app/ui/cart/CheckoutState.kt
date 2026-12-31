@@ -6,7 +6,11 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import android.graphics.Bitmap
 import com.bnbcemilan.app.data.ProofImage
+import com.bnbcemilan.app.data.QrisImage
+import com.bnbcemilan.app.data.api.OrderItemRequest
+import com.bnbcemilan.app.domain.DynamicQris
 import com.bnbcemilan.app.data.api.ApiErrors
 import com.bnbcemilan.app.data.api.ApiException
 import com.bnbcemilan.app.data.api.BnbApi
@@ -26,6 +30,8 @@ import com.bnbcemilan.app.domain.Receipt
 import com.bnbcemilan.app.domain.model.CartLine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -38,6 +44,16 @@ enum class CartStep { CART, SKELETON, CHECKOUT, SUCCESS }
 enum class ScrollTarget { NAME, KELAS, PAYMENT, CASH, PROOF }
 
 data class ScrollRequest(val target: ScrollTarget, val serial: Long)
+
+/** QRIS dinamis untuk satu isi keranjang ([key]). */
+data class QrisUi(val key: String, val status: QrisStatus)
+
+sealed interface QrisStatus {
+    data object Loading : QrisStatus
+    class Ready(val bitmap: Bitmap) : QrisStatus
+    data class Blocked(val message: String) : QrisStatus
+    data object Failed : QrisStatus
+}
 
 /** Isi layar sukses. [receipt]/[waUrl] dipakai ulang oleh tombol "Buka WhatsApp Lagi" & "Salin Struk". */
 data class SuccessInfo(
@@ -116,6 +132,10 @@ class CheckoutState(
     private var proofUri: Uri? = null
     private var proofShrunk = false
 
+    var qris by mutableStateOf<QrisUi?>(null)
+        private set
+    private var qrisJob: Job? = null
+
     // Id pesanan yang sedang dicoba kirim (v20). Dipakai lagi saat dicoba ulang dengan isi yang sama,
     // dibuang setelah berhasil atau bila isi pesanan berubah (lihat Checkout.pendingFor).
     @Volatile
@@ -172,6 +192,8 @@ class CheckoutState(
         proofError = false
         keypadOpen = false
         step = CartStep.SKELETON
+        // Buka ulang Detail Pesanan = coba buat QRIS lagi bila sebelumnya gagal/ditahan.
+        if (qris?.status !is QrisStatus.Ready) resetQris()
     }
 
     fun finishSkeleton() {
@@ -270,6 +292,54 @@ class CheckoutState(
         }
     }
 
+    /** Penanda isi keranjang: QRIS dibuat ulang hanya bila isi atau totalnya berubah. */
+    fun qrisKey(lines: List<CartLine>): String =
+        lines.joinToString("|") { "${it.product.id}:${it.option?.id}:${it.qty}" } + "=" + lines.sumOf { it.subtotal }
+
+    /** Minta QRIS bernominal ke server untuk isi keranjang ini (sekali per isi). */
+    fun ensureQris(lines: List<CartLine>) {
+        if (lines.isEmpty()) return
+        val key = qrisKey(lines)
+        if (qris?.key == key) return
+        val total = lines.sumOf { it.subtotal }
+        val items = lines.map {
+            OrderItemRequest(it.product.id, it.baseName, it.variantText.ifEmpty { null }, it.option?.id, it.qty, it.unitPrice, it.subtotal)
+        }
+        qrisJob?.cancel()
+        qris = QrisUi(key, QrisStatus.Loading)
+        qrisJob = scope.launch {
+            var reload = false
+            val status = try {
+                val outcome = try {
+                    val r = api.postQris(items)
+                    reload = r.total != total
+                    DynamicQris.fromResponse(total, r.total, r.qris)
+                } catch (e: ApiException) {
+                    reload = e.httpStatus == 409
+                    DynamicQris.fromError(e.httpStatus, e.userMessage)
+                }
+                when (outcome) {
+                    is DynamicQris.Outcome.Ready -> QrisStatus.Ready(QrisImage.draw(outcome.text, total))
+                    is DynamicQris.Outcome.Blocked -> QrisStatus.Blocked(outcome.message)
+                    DynamicQris.Outcome.Failed -> QrisStatus.Failed
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                QrisStatus.Failed
+            }
+            ensureActive() // keranjang sudah berubah: buang hasil lama
+            qris = QrisUi(key, status)
+            if (reload) catalogRepo.refresh()
+        }
+    }
+
+    private fun resetQris() {
+        qrisJob?.cancel()
+        qrisJob = null
+        qris = null
+    }
+
     fun clearProof() {
         proof = null
         proofUri = null
@@ -277,6 +347,7 @@ class CheckoutState(
     }
 
     private fun resetPayment() {
+        resetQris()
         proof = null
         proofUri = null
         proofShrunk = false

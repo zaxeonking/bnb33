@@ -23,13 +23,24 @@ object QrisSaver {
 
     fun needsLegacyPermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
 
+    /** Simpan QRIS dinamis yang sedang tampil. [bitmap] tidak di-recycle karena masih dipakai layar. */
+    suspend fun save(context: Context, bitmap: Bitmap, total: Long): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val fileName = "QRIS-BnB-$total.png"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) saveWithMediaStore(context, bitmap, fileName)
+            else saveLegacy(context, bitmap, fileName)
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     /** true bila berhasil tersimpan. */
     suspend fun save(context: Context, drawableRes: Int): Boolean = withContext(Dispatchers.IO) {
         try {
             val bitmap = BitmapFactory.decodeResource(context.resources, drawableRes) ?: return@withContext false
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) saveWithMediaStore(context, bitmap)
-                else saveLegacy(context, bitmap)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) saveWithMediaStore(context, bitmap, FILE_NAME)
+                else saveLegacy(context, bitmap, FILE_NAME)
             } finally {
                 bitmap.recycle()
             }
@@ -38,10 +49,10 @@ object QrisSaver {
         }
     }
 
-    private fun saveWithMediaStore(context: Context, bitmap: Bitmap): Boolean {
+    private fun saveWithMediaStore(context: Context, bitmap: Bitmap, fileName: String): Boolean {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, FILE_NAME)
+            put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
             put(MediaStore.Images.Media.MIME_TYPE, "image/png")
             put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + FOLDER)
             put(MediaStore.Images.Media.IS_PENDING, 1)
@@ -60,10 +71,10 @@ object QrisSaver {
     }
 
     @Suppress("DEPRECATION")
-    private fun saveLegacy(context: Context, bitmap: Bitmap): Boolean {
+    private fun saveLegacy(context: Context, bitmap: Bitmap, fileName: String): Boolean {
         val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), FOLDER)
         if (!dir.exists() && !dir.mkdirs()) return false
-        val file = File(dir, FILE_NAME)
+        val file = File(dir, fileName)
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), arrayOf("image/png"), null)
         return true
